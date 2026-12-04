@@ -2573,24 +2573,32 @@ function fmtMoney(n){return 'NT$'+Math.round(n).toLocaleString();}
 // ── 皮拉提斯業績拆帳輔助 ──
 var PILATES_PRICE_PER_SESSION=2000; // 每堂皮拉提斯業績單價
 
-function _pilatesFrac(contract){
+// 皮拉提斯費用全額從第一期扣，後續期數主教練全拿
+function _pilatesDeduct(contract){
   if(!contract.pilateSessions||!contract.pilatesCoach)return 0;
-  var tot=contract.installments.reduce(function(s,i){return s+i.amount;},0);
-  return tot>0?Math.min(1,(contract.pilateSessions*PILATES_PRICE_PER_SESSION)/tot):0;
+  return contract.pilateSessions*PILATES_PRICE_PER_SESSION;
+}
+function _firstPaidDate(contract){
+  var paid=(contract.installments||[]).filter(function(i){return i.paid&&i.paidDate;});
+  if(!paid.length)return null;
+  return paid.reduce(function(a,b){return a.paidDate<b.paidDate?a:b;}).paidDate;
 }
 
 function _mainRevenue(coachDisplayName,monthStr,onlyCompany){
-  // 自有學生業績，扣除綜合方案中皮拉提斯比例
+  // 自有學生業績，皮拉提斯費用只從第一期扣
   var _cdnLower=(coachDisplayName||'').toLowerCase();
   var tot=0;
   students.forEach(function(s){
     if((s.coach||'').toLowerCase()!==_cdnLower)return;
     if(onlyCompany&&s.shianType!=='company')return;
     (s.contracts||[]).forEach(function(c){
-      var frac=_pilatesFrac(c);
+      var deduct=_pilatesDeduct(c);
+      var firstDate=_firstPaidDate(c);
       c.installments.forEach(function(i){
-        if(i.paid&&i.paidDate&&i.paidDate.startsWith(monthStr))
-          tot+=Math.round(i.amount*(1-frac));
+        if(i.paid&&i.paidDate&&i.paidDate.startsWith(monthStr)){
+          var d=(deduct>0&&i.paidDate===firstDate)?deduct:0;
+          tot+=Math.max(0,i.amount-d);
+        }
       });
     });
   });
@@ -2616,17 +2624,19 @@ function _pilatesRevenue(pilatesCoachKey,monthStr){
 function _buildRevDetails(coachKey,coachDisplayName,monthStr,onlyCompany){
   var details=[];
   var _bdnLower=(coachDisplayName||'').toLowerCase();
-  // 1. 自有學生業績（扣除皮拉提斯比例）
+  // 1. 自有學生業績（皮拉提斯費用只從第一期扣）
   students.forEach(function(s){
     if((s.coach||'').toLowerCase()!==_bdnLower)return;
     if(onlyCompany&&s.shianType!=='company')return;
     (s.contracts||[]).forEach(function(c){
-      var frac=_pilatesFrac(c);
+      var deduct=_pilatesDeduct(c);
+      var firstDate=_firstPaidDate(c);
       c.installments.forEach(function(i){
         if(!i.paid||!i.paidDate||!i.paidDate.startsWith(monthStr))return;
-        var mainAmt=Math.round(i.amount*(1-frac));
+        var d=(deduct>0&&i.paidDate===firstDate)?deduct:0;
+        var mainAmt=Math.max(0,i.amount-d);
         if(mainAmt>0){
-          var lbl=(c.planLabel||(c.sessions+'堂合約'))+(frac>0?' (扣皮拉提斯)':'');
+          var lbl=(c.planLabel||(c.sessions+'堂合約'))+(d>0?' (扣皮拉提斯)':'');
           details.push({name:s.name,plan:lbl,seq:i.seq,amount:mainAmt,paidDate:i.paidDate,method:i.method});
         }
       });
