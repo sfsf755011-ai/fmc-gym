@@ -304,9 +304,7 @@ tr:hover td{background:var(--bg2)}
             <div style="font-size:13px;font-weight:700;color:#0ea5e9;grid-column:1/-1;padding:6px 10px;background:rgba(14,165,233,.08);border-radius:var(--radius-sm);border-left:3px solid #0ea5e9;margin-top:6px;margin-bottom:6px">器械皮拉提斯</div>
             <button class="plan-btn" id="add-plan-p-single" onclick="selectAddPlan('p-single',this)" style="grid-column:1/-1"><div class="plan-label">單堂課程</div><div class="plan-price">NT$2,100</div></button>
             <button class="plan-btn" id="add-plan-p1v1-10" onclick="selectAddPlan('p1v1-10',this)" style="grid-column:1/-1"><div class="plan-label">1v1・10 堂</div><div class="plan-price">NT$19,999</div></button>
-            <div style="font-size:13px;font-weight:700;color:#a855f7;grid-column:1/-1;padding:6px 10px;background:rgba(168,85,247,.08);border-radius:var(--radius-sm);border-left:3px solid #a855f7;margin-top:6px;margin-bottom:6px">綜合方案（重訓＋器械皮拉提斯）</div>
-            <button class="plan-btn" id="add-plan-combo-10-2" onclick="selectAddPlan('combo-10-2',this)" style="grid-column:1/-1"><div class="plan-label">10堂重訓 ＋ 2堂皮拉提斯</div><div class="plan-price">NT$20,999</div></button>
-            <button class="plan-btn" id="add-plan-combo-20-4" onclick="selectAddPlan('combo-20-4',this)" style="grid-column:1/-1"><div class="plan-label">20堂重訓 ＋ 4堂皮拉提斯</div><div class="plan-price">NT$39,999</div></button>
+            <!-- combo 方案已停售，隱藏 -->
           </div>
           <div id="add-plan-summary" style="display:none;background:var(--blue-bg);border-radius:var(--radius-sm);padding:12px 14px;margin-bottom:14px;font-size:13px">
             <div style="display:flex;justify-content:space-between;align-items:center">
@@ -386,9 +384,7 @@ tr:hover td{background:var(--bg2)}
             <div style="font-size:13px;font-weight:700;color:#0ea5e9;grid-column:1/-1;padding:6px 10px;background:rgba(14,165,233,.08);border-radius:var(--radius-sm);border-left:3px solid #0ea5e9;margin-top:6px;margin-bottom:6px">器械皮拉提斯</div>
             <button class="plan-btn" id="plan-p-single" onclick="selectPlan('p-single',this)" style="grid-column:1/-1"><div class="plan-label">單堂課程</div><div class="plan-price">NT$2,100</div></button>
             <button class="plan-btn" id="plan-p1v1-10" onclick="selectPlan('p1v1-10',this)" style="grid-column:1/-1"><div class="plan-label">1v1・10 堂</div><div class="plan-price">NT$19,999</div></button>
-            <div style="font-size:13px;font-weight:700;color:#a855f7;grid-column:1/-1;padding:6px 10px;background:rgba(168,85,247,.08);border-radius:var(--radius-sm);border-left:3px solid #a855f7;margin-top:6px;margin-bottom:6px">綜合方案（重訓＋器械皮拉提斯）</div>
-            <button class="plan-btn" id="plan-combo-10-2" onclick="selectPlan('combo-10-2',this)" style="grid-column:1/-1"><div class="plan-label">10堂重訓 ＋ 2堂皮拉提斯</div><div class="plan-price">NT$20,999</div></button>
-            <button class="plan-btn" id="plan-combo-20-4" onclick="selectPlan('combo-20-4',this)" style="grid-column:1/-1"><div class="plan-label">20堂重訓 ＋ 4堂皮拉提斯</div><div class="plan-price">NT$39,999</div></button>
+            <!-- combo 方案已停售，隱藏 -->
           </div>
           <div id="tu-plan-summary" style="display:none;background:var(--blue-bg);border-radius:var(--radius-sm);padding:12px 14px;margin-bottom:14px;font-size:13px">
             <div style="display:flex;justify-content:space-between;align-items:center">
@@ -736,6 +732,11 @@ tr:hover td{background:var(--bg2)}
       <div class="pg-sub">查看簽到紀錄與業績統計</div>
       <div class="metric-grid" id="rpt-metrics"></div>
       <div class="filter-row">
+        <select id="rf-store" onchange="renderReport()" style="font-size:14px;padding:7px 10px;border-radius:8px;border:1px solid var(--border2);background:var(--bg2);color:var(--text)">
+          <option value="">全部分店</option>
+          <option value="1">一店</option>
+          <option value="2">二店</option>
+        </select>
         <select id="rf-coach" onchange="renderReport()"><option value="">全部教練</option></select>
         <select id="rf-stu" onchange="renderReport()"><option value="">全部學員</option></select>
         <select id="rf-plan-type" onchange="renderReport()" style="font-size:14px;padding:7px 10px;border-radius:8px;border:1px solid var(--border2);background:var(--bg2);color:var(--text)"><option value="">全部方案</option><option value="1v1">1v1</option><option value="1v2">1v2</option></select>
@@ -3935,23 +3936,38 @@ function togglePay(stuId,contractId,instIdx,paid){
 }
 
 // ══ 月結報表 ══
+// 一店／二店教練分類
+var STORE2_COACHES=['dolly','elly']; // 二店（小寫比對）
+var SHIAN_COACHES=['shian']; // 獨立，不計入任何分店
+function _coachStore(coachName){
+  var n=(coachName||'').toLowerCase();
+  if(SHIAN_COACHES.some(function(x){return n.indexOf(x)!==-1;}))return '0'; // 獨立
+  if(STORE2_COACHES.some(function(x){return n.indexOf(x)!==-1;}))return '2';
+  return '1';
+}
+
 function renderReport(){
+  var fstore=document.getElementById('rf-store')?document.getElementById('rf-store').value:'';
   var fc=document.getElementById('rf-coach').value;
   var fs=document.getElementById('rf-stu').value;
   var csel=document.getElementById('rf-coach');var cc=csel.value;
-  csel.innerHTML='<option value="">全部教練</option>'+coaches.map(function(c){return '<option value="'+c.name+'"'+(c.name===cc?' selected':'')+'>'+c.name+'</option>';}).join('');
+  csel.innerHTML='<option value="">全部教練</option>'+coaches.filter(function(c){return !fstore||_coachStore(c.name)===fstore;}).map(function(c){return '<option value="'+c.name+'"'+(c.name===cc?' selected':'')+'>'+c.name+'</option>';}).join('');
   var ssel=document.getElementById('rf-stu');var cs=ssel.value;
   ssel.innerHTML='<option value="">全部學員</option>'+Array.from(new Set(records.map(function(r){return r.student;}))).map(function(n){return '<option value="'+n+'"'+(n===cs?' selected':'')+'>'+n+'</option>';}).join('');
   var fpt2=document.getElementById('rf-plan-type')?document.getElementById('rf-plan-type').value:'';
   var dateFrom=document.getElementById('rf-date-from')?document.getElementById('rf-date-from').value:'';
   var dateTo=document.getElementById('rf-date-to')?document.getElementById('rf-date-to').value:'';
-  let filtered=records.filter(function(r){return (!fc||r.coach===fc)&&(!fs||r.student===fs);});
+  let filtered=records.filter(function(r){
+    if(fstore&&_coachStore(r.coach)!==fstore)return false;
+    return (!fc||r.coach===fc)&&(!fs||r.student===fs);
+  });
   if(dateFrom)filtered=filtered.filter(function(r){return r.date>=dateFrom;});
   if(dateTo)filtered=filtered.filter(function(r){return r.date<=dateTo;});
   if(fpt2){filtered=filtered.filter(function(r){var s=students.find(function(st){return st.name===r.student;});return s&&(s.contracts||[]).some(function(c){return c.planLabel&&c.planLabel.indexOf(fpt2)!==-1;});});}
   var revFrom=dateFrom||(today().slice(0,7)+'-01');
   var revTo=dateTo||today();
   var revenue=students.reduce(function(sum,s){
+    if(fstore&&_coachStore(s.coach)!==fstore)return sum;
     if(fc&&s.coach!==fc)return sum;
     if(fs&&s.name!==fs)return sum;
     if(fpt2&&!(s.contracts||[]).some(function(c){return c.planLabel&&c.planLabel.indexOf(fpt2)!==-1;}))return sum;
