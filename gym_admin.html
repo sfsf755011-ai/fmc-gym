@@ -925,6 +925,10 @@ tr:hover td{background:var(--bg2)}
               <input type="number" id="store-revenue" min="0" placeholder="請輸入本月店總營收" oninput="renderSalary()"
                 style="width:100%;font-size:15px;padding:9px 12px;border-radius:8px;border:1.5px solid var(--amber);background:var(--bg);color:var(--text)">
               <div id="store-mult-preview" style="font-size:12px;color:var(--amber-text);font-weight:600;margin-top:4px"></div>
+              <div style="margin-top:5px;display:flex;align-items:center;gap:6px">
+                <span id="store-threshold-preview" style="font-size:11px;color:var(--text3)">達標門檻：NT$85萬（預設）</span>
+                <button onclick="showThresholdModal()" style="font-size:11px;padding:2px 7px;border-radius:5px;border:1px solid var(--amber);background:transparent;color:var(--amber-text);cursor:pointer">⚙️ 調整</button>
+              </div>
             </div>
             <div>
               <div style="font-size:12px;color:var(--amber-text);margin-bottom:4px">體驗上課（堂）</div>
@@ -991,6 +995,13 @@ tr:hover td{background:var(--bg2)}
               <label style="font-size:12px;color:var(--text2);display:block;margin-bottom:4px">店總營收 NT$</label>
               <input type="number" id="admin-store-rev" min="0" placeholder="輸入本月店總營收" oninput="renderAdminTable()"
                 style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border2);background:var(--bg2);color:var(--text);font-size:14px">
+            </div>
+            <div>
+              <label style="font-size:12px;color:var(--text2);display:block;margin-bottom:4px">業績達標門檻</label>
+              <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;border:1px solid var(--border2);background:var(--bg2);font-size:13px">
+                <span id="admin-threshold-preview" style="flex:1;color:var(--text)">NT$85萬（預設）</span>
+                <button onclick="showThresholdModal()" style="font-size:12px;padding:3px 8px;border-radius:5px;border:1px solid var(--border2);background:transparent;color:var(--text2);cursor:pointer">⚙️ 調整</button>
+              </div>
             </div>
           </div>
           <div style="font-size:13px;font-weight:600;color:var(--text2);margin-bottom:8px">各教練團課獎金</div>
@@ -1978,6 +1989,7 @@ var STORE_MULTS = [
   {t:1000000,m:1.05},{t:950000,m:1.025},{t:850000,m:1.0},
   {t:750000,m:0.975},{t:0,m:0.95}
 ];
+window._storeThreshold = 850000; // default 100% target, can be adjusted per month
 
 var _salaryCoach = null;
 var _salaryAdmin = false;
@@ -1989,6 +2001,11 @@ function loadSalarySettings(month){
     // Always reset displays first so switching months never shows stale data
     window._savedCoachResult = null;
     window._savedTrialSessions = {};
+    window._storeThreshold = 850000; // reset to default on month change
+    var _thEl=document.getElementById('store-threshold-preview');
+    if(_thEl) _thEl.textContent='達標門檻：NT$85萬（預設）';
+    var _thEl2=document.getElementById('admin-threshold-preview');
+    if(_thEl2) _thEl2.textContent='NT$85萬（預設）';
     var _storeEl=document.getElementById('store-revenue');
     if(_storeEl) _storeEl.value='';
     var _adminStoreEl=document.getElementById('admin-store-rev');
@@ -2012,6 +2029,13 @@ function loadSalarySettings(month){
         var cname = ({"apple":"apple教練","sherry":"sherry教練","jay":"jay教練","jenny":"jenny教練","yoyo":"yoyo教練","shian":"shian教練","dolly":"dolly教練","elly":"elly教練"})[c]||c;
         window._savedTrialSessions[cname] = d.trialSessions[c]||0;
       });
+      // Load store threshold override
+      window._storeThreshold = d.storeThreshold || 850000;
+      var _tLabel='NT$'+(window._storeThreshold/10000).toFixed(0)+'萬'+(window._storeThreshold===850000?'（預設）':'（已調整）');
+      var _thEl3=document.getElementById('store-threshold-preview');
+      if(_thEl3) _thEl3.textContent='達標門檻：'+_tLabel;
+      var _thEl4=document.getElementById('admin-threshold-preview');
+      if(_thEl4) _thEl4.textContent=_tLabel;
       // Load store revenue
       var storeVal = d.storeRev||0;
       var storeEl = document.getElementById('store-revenue');
@@ -2537,7 +2561,12 @@ function exportAdmin2PDF(){
 }
 
 function getStoreMultiplier(rev){
-  for(var i=0;i<STORE_MULTS.length;i++){if(rev>=STORE_MULTS[i].t)return STORE_MULTS[i].m;}
+  var base=window._storeThreshold||850000;
+  var adj=base-850000;
+  for(var i=0;i<STORE_MULTS.length;i++){
+    var t=STORE_MULTS[i].t>0?Math.max(0,STORE_MULTS[i].t+adj):0;
+    if(rev>=t)return STORE_MULTS[i].m;
+  }
   return 0.95;
 }
 function getRevenueBonusRate(rev){
@@ -3042,7 +3071,7 @@ function getAdminInputs(){
     groupBonuses[c]=parseInt(document.getElementById('agb-'+c)?document.getElementById('agb-'+c).value:0)||0;
     trialSessions[c]=parseInt(document.getElementById('atr-'+c)?document.getElementById('atr-'+c).value:0)||0;
   });
-  return {month:month, storeRev:storeRev, groupBonuses:groupBonuses, trialSessions:trialSessions};
+  return {month:month, storeRev:storeRev, storeThreshold:window._storeThreshold||850000, groupBonuses:groupBonuses, trialSessions:trialSessions};
 }
 
 function loadAdminSettings(month){
@@ -3050,6 +3079,12 @@ function loadAdminSettings(month){
   fbdb.ref('data/salary_settings/'+month).once('value',function(snap){
     var d=snap.val();
     if(!d)return;
+    if(d.storeThreshold){
+      window._storeThreshold=d.storeThreshold;
+      var _tLbl='NT$'+(d.storeThreshold/10000).toFixed(0)+'萬（已調整）';
+      var _thA=document.getElementById('admin-threshold-preview');if(_thA) _thA.textContent=_tLbl;
+      var _thB=document.getElementById('store-threshold-preview');if(_thB) _thB.textContent='達標門檻：'+_tLbl;
+    }
     if(d.storeRev) document.getElementById('admin-store-rev').value=d.storeRev;
     if(d.groupBonuses){
       ADMIN_COACHES.concat(ADMIN_COACHES_STORE2).forEach(function(c){
@@ -3082,7 +3117,8 @@ function saveAdminSettings(){
       var yearsElapsed=nowY-baseYear+(nowMon>=baseMonth?0:-1);
       var shianStoreAllowance=baseAmt+Math.max(0,yearsElapsed)*1000;
       var shianLaborSubsidy=1500;
-      var shianStorePct=shianStoreRev>=1000000?0.01:shianStoreRev>=950000?0.0075:shianStoreRev>=850000?0.005:0;
+      var _sThresh=window._storeThreshold||850000;
+      var shianStorePct=shianStoreRev>=(_sThresh+150000)?0.01:shianStoreRev>=(_sThresh+100000)?0.0075:shianStoreRev>=_sThresh?0.005:0;
       var shianStoreBonus=Math.round(shianStoreRev*shianStorePct);
       // Get shian commission from records
       var shianRecs=records.filter(function(r){return r.date&&r.date.startsWith(inp.month)&&r.coach.toLowerCase()==='shian教練';});
@@ -5266,6 +5302,65 @@ function closeCropModal() {
   document.getElementById('photo-crop-modal').style.display = 'none';
   _cropCoachId = null;
 }
+
+// ── 業績門檻調整 ──────────────────────────────────────────────
+function showThresholdModal(){
+  var inp=document.getElementById('threshold-input');
+  if(inp) inp.value=window._storeThreshold||850000;
+  updateThresholdPreview();
+  document.getElementById('threshold-modal').style.display='flex';
+}
+function updateThresholdPreview(){
+  var v=parseInt(document.getElementById('threshold-input').value)||850000;
+  var adj=v-850000;
+  var rows=STORE_MULTS.map(function(sm){
+    var t=sm.t>0?Math.max(0,sm.t+adj):0;
+    return 'NT$'+(t/10000).toFixed(0)+'萬以上 → '+(sm.m*100).toFixed(1)+'%';
+  });
+  document.getElementById('threshold-tiers-preview').innerHTML=rows.join('<br>');
+}
+function applyThreshold(){
+  var v=parseInt(document.getElementById('threshold-input').value)||850000;
+  window._storeThreshold=v;
+  var label='NT$'+(v/10000).toFixed(0)+'萬'+(v===850000?'（預設）':'（已調整）');
+  var el1=document.getElementById('store-threshold-preview');
+  if(el1) el1.textContent='達標門檻：'+label;
+  var el2=document.getElementById('admin-threshold-preview');
+  if(el2) el2.textContent=label;
+  // Save threshold to Firebase for the current month
+  var month=(document.getElementById('admin-month')||{}).value
+    ||(document.getElementById('salary-month')||{}).value||'';
+  if(month){
+    fbdb.ref('data/salary_settings/'+month+'/storeThreshold').set(v,function(err){
+      toast(err?'❌ 儲存失敗':'✅ 業績門檻已更新為 NT$'+v.toLocaleString());
+    });
+  } else {
+    toast('✅ 業績門檻已套用（請先選擇月份再儲存）');
+  }
+  document.getElementById('threshold-modal').style.display='none';
+  renderSalary();
+  if(typeof renderAdminTable==='function') renderAdminTable();
+}
 </script>
+
+<!-- 業績門檻調整 Modal -->
+<div id="threshold-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:9999;align-items:center;justify-content:center">
+  <div style="background:var(--bg);border-radius:14px;padding:24px;width:340px;max-width:92vw;box-shadow:0 8px 32px rgba(0,0,0,0.5)">
+    <div style="font-size:16px;font-weight:700;color:var(--text);margin-bottom:8px">⚙️ 單月業績達標門檻調整</div>
+    <div style="font-size:13px;color:var(--text2);margin-bottom:16px;line-height:1.6">預設 NT$85萬為100%達標。調整後，所有業績乘數和獎金區間均同步套用，僅影響本月計算。</div>
+    <div style="margin-bottom:14px">
+      <label style="font-size:12px;font-weight:600;color:var(--text2);display:block;margin-bottom:6px">本月達標門檻 NT$</label>
+      <input type="number" id="threshold-input" value="850000" step="10000" min="500000" max="1500000"
+        oninput="updateThresholdPreview()"
+        style="width:100%;padding:9px 12px;border-radius:8px;border:1.5px solid var(--border2);background:var(--bg2);color:var(--text);font-size:15px;box-sizing:border-box">
+    </div>
+    <div style="font-size:12px;color:var(--text3);background:var(--bg2);border-radius:8px;padding:10px 12px;margin-bottom:16px;line-height:1.9" id="threshold-tiers-preview"></div>
+    <div style="display:flex;gap:8px">
+      <button onclick="applyThreshold()" class="btn btn-primary" style="flex:1">✅ 確認套用並儲存</button>
+      <button onclick="document.getElementById('threshold-modal').style.display='none'" class="btn btn-secondary" style="flex:1">取消</button>
+    </div>
+  </div>
+</div>
+
 </body>
 </html>
