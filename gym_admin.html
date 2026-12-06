@@ -2259,7 +2259,7 @@ function loadSalary2Settings(month){
         _savedCoach2Result=d.coachResults[coach];
         var gbVal=(d.groupBonuses&&d.groupBonuses[coach])||_savedCoach2Result.groupBonus||0;
         if(gb) gb.value=gbVal||'';
-        var trialVal=_savedCoach2Result.trial||0;
+        var trialVal=_savedCoach2Result.trial||autoTrialCount(COACH_DISPLAY[coach]||coach,month);
         if(td) td.textContent=trialVal;
         var trialTotVal=_savedCoach2Result.trialTotal||autoTrialTotal(COACH_DISPLAY[coach]||coach,month);
         if(tt) tt.textContent=trialTotVal;
@@ -2293,7 +2293,7 @@ function renderSalary2(){
     if((cr.subsidy||0)!==0) rows.push({name:'健/就保自付額',amt:cr.subsidy||0,type:(cr.subsidy||0)>=0?'green':'red'});
     if((cr.groupBonus||0)>0) rows.push({name:'團體課程獎金',amt:cr.groupBonus,type:'green'});
     rows.push({name:'最終薪資',amt:cr.finalSalary||0,type:'total'});
-    var _crTrialCount=cr.trial||0;
+    var _crTrialCount=cr.trial||autoTrialCount(COACH_DISPLAY[coach]||coach,month);
     var _crRegular=(cr.totalSessions||0)-_crTrialCount;
     document.getElementById('salary2-total').textContent='NT$'+(cr.finalSalary||0).toLocaleString();
     document.getElementById('salary2-metrics').innerHTML=
