@@ -3374,22 +3374,22 @@ function exportAdminExcel(){
   var allRows=[];
   // 一店 table
   allRows.push(['【一店】']);
-  allRows.push(['教練','總堂數','計薪堂數','1v2堂數','當月業績','底薪+加給','堂數抽成+1v2','個人業績加減','健保補助','團課獎金','店營收%','額外補助','最終薪資']);
+  allRows.push(['教練','總堂數','計薪堂數','1v2堂數','當月業績','底薪+加給','堂數抽成+1v2','皮拉提斯加給','單堂補助','教育補助','個人業績加減','健保補助','團課獎金','店營收%','額外補助','最終薪資']);
   var multPct=getStoreMultiplier(inp.storeRev);
   results.forEach(function(r,idx){
     var rowNum=idx+3;
     var revAdj=ri(r.revenueBonus)-ri(r.revenuePenalty);
     var groupOrig=inp.groupBonuses[r.coachKey]||0;
     var multLabel=(multPct*100).toFixed(1)+'%';
-    allRows.push([r.coachName,r.totalSessions,r.paidSessions,r.v2Sessions,ri(r.revenue),ri(BASE_SALARY+r.allowance),ri(r.commission+(r.v2Bonus||0)),revAdj,ri(r.subsidy),groupOrig,multLabel,ri(r.extraAllowance||0),ri(r.finalSalary)]);
+    allRows.push([r.coachName,r.totalSessions,r.paidSessions,r.v2Sessions,ri(r.revenue),ri(BASE_SALARY+r.allowance),ri(r.commission+(r.v2Bonus||0)),ri(r.pilatesAddonBonus||0),ri(r.single1Bonus||0),ri(r.educationAllowance||0),revAdj,ri(r.subsidy),groupOrig,multLabel,ri(r.extraAllowance||0),ri(r.finalSalary)]);
   });
   // 二店 table
   allRows.push([]);
   allRows.push(['【二店】']);
-  allRows.push(['教練','總堂數','計薪堂數','1v2堂數','當月業績','底薪+加給','堂數抽成+1v2','個人業績加減','健保補助','團課獎金','店營收%','額外補助','最終薪資']);
+  allRows.push(['教練','總堂數','計薪堂數','1v2堂數','當月業績','底薪+加給','堂數抽成+1v2','皮拉提斯加給','單堂補助','教育補助','個人業績加減','健保補助','團課獎金','店營收%','額外補助','最終薪資']);
   results2.forEach(function(r){
     var revAdj2=ri(r.revenueBonus)-ri(r.revenuePenalty);
-    allRows.push([r.coachName,r.totalSessions,r.paidSessions,r.v2Sessions,ri(r.revenue),ri(BASE_SALARY+r.allowance),ri(r.commission+(r.v2Bonus||0)),revAdj2,ri(r.subsidy),inp.groupBonuses[r.coachKey]||0,'100.0%',ri(r.extraAllowance||0),ri(r.finalSalary)]);
+    allRows.push([r.coachName,r.totalSessions,r.paidSessions,r.v2Sessions,ri(r.revenue),ri(BASE_SALARY+r.allowance),ri(r.commission+(r.v2Bonus||0)),ri(r.pilatesAddonBonus||0),ri(r.single1Bonus||0),ri(r.educationAllowance||0),revAdj2,ri(r.subsidy),inp.groupBonuses[r.coachKey]||0,'100.0%',ri(r.extraAllowance||0),ri(r.finalSalary)]);
   });
   // 空行
   allRows.push([]);
@@ -3444,13 +3444,14 @@ function exportAdminExcel(){
   allRows.push(['jane','','','','','=B'+janeRow+'+C'+janeRow+'+D'+janeRow+'+E'+janeRow]);
 
   // 人事費用總計（分一店/二店）
+  // 注意：加入皮拉提斯/單堂/教育補助欄後，最終薪資移至第16欄(P)
   allRows.push([]);
-  // 一店 = 一店正職(L col) + shian/daniel/QQ/jane(F col)
+  // 一店 = 一店正職(P col) + shian/daniel/QQ/jane(F col)
   var store1TotalRow=allRows.length+1;
-  allRows.push(['','','','','一店人事費用','=SUM(L'+store1DataStart+':L'+store1DataEnd+')+F'+shianIndepRow+'+F'+danielRowNum+'+F'+qqRowNum+'+F'+janeRowNum]);
-  // 二店 = 二店正職(L col)
+  allRows.push(['','','','','一店人事費用','=SUM(P'+store1DataStart+':P'+store1DataEnd+')+F'+shianIndepRow+'+F'+danielRowNum+'+F'+qqRowNum+'+F'+janeRowNum]);
+  // 二店 = 二店正職(P col)
   var store2TotalRow=allRows.length+1;
-  allRows.push(['','','','','二店人事費用','=SUM(L'+store2DataStart+':L'+store2DataEnd+')']);
+  allRows.push(['','','','','二店人事費用','=SUM(P'+store2DataStart+':P'+store2DataEnd+')']);
   // 合計
   allRows.push(['','','','','人事費用合計','=F'+store1TotalRow+'+F'+store2TotalRow]);
 
