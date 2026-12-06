@@ -1017,6 +1017,10 @@ tr:hover td{background:var(--bg2)}
             <button onclick="exportAdminPDF()" class="btn btn-secondary" style="flex:1">🖨️ 輸出 PDF</button>
             <button onclick="exportAdminExcel()" class="btn btn-secondary" style="flex:1">📊 輸出 Excel</button>
           </div>
+          <div style="margin-top:8px;display:flex;gap:8px;align-items:center">
+            <button onclick="setSalaryExportFolder()" class="btn btn-secondary" style="font-size:12px;padding:6px 12px">📁 設定匯出資料夾</button>
+            <span id="salary-export-dir-label" style="font-size:12px;color:var(--text3)">尚未設定（Excel 將存至下載資料夾）</span>
+          </div>
           <div id="admin-save-status" style="font-size:13px;color:var(--green-text);margin-top:8px;display:none">✓ 已儲存</div>
         </div>
         <div id="admin-salary-table"></div>
@@ -3365,6 +3369,54 @@ function exportAdminPDF(){
 
 function ri(n){return Math.round(n);}
 
+// ── 薪資匯出資料夾（File System Access API + IndexedDB 記憶）──
+var _salaryExportDirHandle = null;
+(function _restoreSalaryDir(){
+  try{
+    var req=indexedDB.open('fmc-salary-export',1);
+    req.onupgradeneeded=function(e){e.target.result.createObjectStore('dirs');};
+    req.onsuccess=function(e){
+      var db=e.target.result;
+      var tx=db.transaction('dirs','readonly');
+      var get=tx.objectStore('dirs').get('exportDir');
+      get.onsuccess=function(){if(get.result){_salaryExportDirHandle=get.result;setTimeout(_updateExportDirLabel,500);}};
+    };
+  }catch(e){}
+})();
+function _saveSalaryDirHandle(h){
+  _salaryExportDirHandle=h;
+  try{
+    var req=indexedDB.open('fmc-salary-export',1);
+    req.onupgradeneeded=function(e){e.target.result.createObjectStore('dirs');};
+    req.onsuccess=function(e){
+      var db=e.target.result;
+      var tx=db.transaction('dirs','readwrite');
+      tx.objectStore('dirs').put(h,'exportDir');
+    };
+  }catch(e){}
+}
+function setSalaryExportFolder(){
+  if(!window.showDirectoryPicker){toast('此瀏覽器不支援，請用 Chrome');return;}
+  window.showDirectoryPicker({mode:'readwrite'}).then(function(h){
+    _saveSalaryDirHandle(h);
+    var lbl=document.getElementById('salary-export-dir-label');
+    if(lbl) lbl.textContent='📂 '+h.name+'（已設定）';
+    toast('✓ 匯出資料夾已設定：'+h.name);
+  }).catch(function(){});
+}
+function _updateExportDirLabel(){
+  if(_salaryExportDirHandle){
+    var lbl=document.getElementById('salary-export-dir-label');
+    if(lbl) lbl.textContent='📂 '+_salaryExportDirHandle.name+'（已設定）';
+  }
+}
+async function _writeToDir(dirHandle, filename, csvContent){
+  var fh=await dirHandle.getFileHandle(filename,{create:true});
+  var w=await fh.createWritable();
+  await w.write(new Blob([csvContent],{type:'text/csv;charset=utf-8'}));
+  await w.close();
+}
+
 function exportAdminExcel(){
   var inp=getAdminInputs();
   if(!inp.month){toast('請先選擇月份');return;}
@@ -3465,11 +3517,24 @@ function exportAdminExcel(){
     return v;
   }
   var csv='\uFEFF'+allRows.map(function(r){return r.map(fmtCell).join(',');}).join('\n');
+  var filename=inp.month+'_薪資總表.csv';
+  if(_salaryExportDirHandle){
+    _writeToDir(_salaryExportDirHandle, filename, csv).then(function(){
+      toast('\u2713 已儲存至 '+_salaryExportDirHandle.name+'/'+filename);
+    }).catch(function(){
+      toast('\u26a0 資料夾存取失敗，請重新設定匯出資料夾');
+      _fallbackDownload(csv, filename);
+    });
+  } else {
+    _fallbackDownload(csv, filename);
+  }
+}
+function _fallbackDownload(csv, filename){
   var a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
-  a.download=inp.month+'_薪資總表.csv';
+  a.download=filename;
   a.click();
-  toast('\u2713 CSV 已下載');
+  toast('\u2713 CSV 已下載（點「設定匯出資料夾」可自動存到指定路徑）');
 }
 
 
