@@ -3344,22 +3344,22 @@ function exportAdminExcel(){
   var allRows=[];
   // 一店 table
   allRows.push(['【一店】']);
-  allRows.push(['教練','總堂數','計薪堂數','1v2堂數','當月業績','底薪+加給','堂數抽成+1v2','個人業績加減','健保補助','團課獎金','店營收%','最終薪資']);
+  allRows.push(['教練','總堂數','計薪堂數','1v2堂數','當月業績','底薪+加給','堂數抽成+1v2','個人業績加減','健保補助','團課獎金','店營收%','額外補助','最終薪資']);
   var multPct=getStoreMultiplier(inp.storeRev);
   results.forEach(function(r,idx){
     var rowNum=idx+3;
     var revAdj=ri(r.revenueBonus)-ri(r.revenuePenalty);
     var groupOrig=inp.groupBonuses[r.coachKey]||0;
     var multLabel=(multPct*100).toFixed(1)+'%';
-    allRows.push([r.coachName,r.totalSessions,r.paidSessions,r.v2Sessions,ri(r.revenue),ri(BASE_SALARY+r.allowance),ri(r.commission+(r.v2Bonus||0)),revAdj,ri(r.subsidy),groupOrig,multLabel,ri(r.finalSalary)]);
+    allRows.push([r.coachName,r.totalSessions,r.paidSessions,r.v2Sessions,ri(r.revenue),ri(BASE_SALARY+r.allowance),ri(r.commission+(r.v2Bonus||0)),revAdj,ri(r.subsidy),groupOrig,multLabel,ri(r.extraAllowance||0),ri(r.finalSalary)]);
   });
   // 二店 table
   allRows.push([]);
   allRows.push(['【二店】']);
-  allRows.push(['教練','總堂數','計薪堂數','1v2堂數','當月業績','底薪+加給','堂數抽成+1v2','個人業績加減','健保補助','團課獎金','店營收%','最終薪資']);
+  allRows.push(['教練','總堂數','計薪堂數','1v2堂數','當月業績','底薪+加給','堂數抽成+1v2','個人業績加減','健保補助','團課獎金','店營收%','額外補助','最終薪資']);
   results2.forEach(function(r){
     var revAdj2=ri(r.revenueBonus)-ri(r.revenuePenalty);
-    allRows.push([r.coachName,r.totalSessions,r.paidSessions,r.v2Sessions,ri(r.revenue),ri(BASE_SALARY+r.allowance),ri(r.commission+(r.v2Bonus||0)),revAdj2,ri(r.subsidy),inp.groupBonuses[r.coachKey]||0,'100.0%',ri(r.finalSalary)]);
+    allRows.push([r.coachName,r.totalSessions,r.paidSessions,r.v2Sessions,ri(r.revenue),ri(BASE_SALARY+r.allowance),ri(r.commission+(r.v2Bonus||0)),revAdj2,ri(r.subsidy),inp.groupBonuses[r.coachKey]||0,'100.0%',ri(r.extraAllowance||0),ri(r.finalSalary)]);
   });
   // 空行
   allRows.push([]);
