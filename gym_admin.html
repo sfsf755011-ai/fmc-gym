@@ -2892,7 +2892,8 @@ function _renderSalaryInner(){
     var shianLaborSubsidy=(_laborEl&&_laborEl.value!=='')?parseInt(_laborEl.value)||0:1500;
     // 店業績抽成
     var shianStoreRev=parseInt(document.getElementById('store-revenue')?document.getElementById('store-revenue').value:0)||0;
-    var shianStorePct=shianStoreRev>=1000000?0.01:shianStoreRev>=950000?0.0075:shianStoreRev>=850000?0.005:0;
+    var _sT=window._storeThreshold||850000;
+    var shianStorePct=shianStoreRev>=(_sT+150000)?0.01:shianStoreRev>=(_sT+100000)?0.0075:shianStoreRev>=_sT?0.005:0;
     var shianStoreBonus=Math.round(shianStoreRev*shianStorePct);
     // 計算公司學生的課程費用：從記錄中找出公司學生上的課，用其pricePerSession × 60%
     var companyRecs=monthRecs.filter(function(r){var s=students.find(function(st){return st.name===r.student&&(st.coach||'').toLowerCase()==='shian教練';});return s&&s.shianType==='company';});
@@ -2900,7 +2901,7 @@ function _renderSalaryInner(){
       var s=students.find(function(st){return st.name===r.student&&(st.coach||'').toLowerCase()==='shian教練';});
       return sum+Math.round((s&&s.pricePerSession||0)*0.6);
     },0);
-    var shianStorePctLabel=shianStoreRev>=1000000?'1%':shianStoreRev>=950000?'0.75%':shianStoreRev>=850000?'0.5%':'0%';
+    var shianStorePctLabel=shianStoreRev>=(_sT+150000)?'1%':shianStoreRev>=(_sT+100000)?'0.75%':shianStoreRev>=_sT?'0.5%':'0%';
     subtotal=shianCommission+shianStoreAllowance+shianLaborSubsidy+shianStoreBonus;
     finalSalary=subtotal+groupBonus;
     // 更新 metrics
@@ -3373,7 +3374,8 @@ function exportAdminExcel(){
       var yearsEl=nowD2.getFullYear()-2026+(nowD2.getMonth()+1>=3?0:-1);
       var storeAllow=baseAmt+Math.max(0,yearsEl)*1000;
       var laborSub=1500;
-      var storePct=shianStoreRev>=1000000?0.01:shianStoreRev>=950000?0.0075:shianStoreRev>=850000?0.005:0;
+      var _sT2=window._storeThreshold||850000;
+      var storePct=shianStoreRev>=(_sT2+150000)?0.01:shianStoreRev>=(_sT2+100000)?0.0075:shianStoreRev>=_sT2?0.005:0;
       var storeBonus=Math.round(shianStoreRev*storePct);
       var shianRecs2=records.filter(function(r){return r.date&&r.date.startsWith(inp.month)&&r.coach.toLowerCase()==='shian教練';});
       var compRecs2=shianRecs2.filter(function(r){var s2=students.find(function(st){return st.name===r.student&&(st.coach||'').toLowerCase()==='shian教練';});return s2&&s2.shianType==='company';});
