@@ -2640,6 +2640,16 @@ function _mainRevenue(coachDisplayName,monthStr,onlyCompany){
       });
     });
   });
+  // 體驗成交費用：converted 且以成交日計入當月業績
+  if(!onlyCompany){
+    (trialCheckins||[]).forEach(function(tc){
+      if(!tc.converted||!tc.revenue)return;
+      var countDate=tc.convertedDate||tc.date;
+      if(!countDate||!countDate.startsWith(monthStr))return;
+      if((tc.coach||'').toLowerCase()!==_cdnLower)return;
+      tot+=tc.revenue;
+    });
+  }
   return tot;
 }
 
@@ -2692,6 +2702,16 @@ function _buildRevDetails(coachKey,coachDisplayName,monthStr,onlyCompany){
       details.push({name:s.name,plan:(c.planLabel||'')+'・皮拉提斯（'+c.pilateSessions+'堂）',seq:firstPaid.seq,amount:pAmt,paidDate:firstPaid.paidDate,method:firstPaid.method});
     });
   });
+  // 3. 體驗成交費用（converted 且以成交日計入）
+  if(!onlyCompany){
+    (trialCheckins||[]).forEach(function(tc){
+      if(!tc.converted||!tc.revenue)return;
+      var countDate=tc.convertedDate||tc.date;
+      if(!countDate||!countDate.startsWith(monthStr))return;
+      if((tc.coach||'').toLowerCase()!==_bdnLower)return;
+      details.push({name:tc.name,plan:'體驗成交',seq:'試',amount:tc.revenue,paidDate:countDate,method:'體驗費'});
+    });
+  }
   details.sort(function(a,b){return a.paidDate>b.paidDate?-1:1;});
   return details;
 }
