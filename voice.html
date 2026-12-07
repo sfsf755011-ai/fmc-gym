@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FMC 語音助理</title>
+<style>
+:root {
+  --bg: #0d0d0f;
+  --surface: #1a1a1f;
+  --surface2: #242430;
+  --border: #2e2e3e;
+  --accent: #6c63ff;
+  --accent2: #a78bfa;
+  --text: #e8e8f0;
+  --muted: #888;
+  --ok: #22c55e;
+  --err: #ef4444;
+  --warn: #f59e0b;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, 'PingFang TC', 'Noto Sans TC', sans-serif;
+  display: flex;
+  flex-direction: column;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 10px; flex-shrink: 0;
+}
+.logo { font-size: 17px; font-weight: 700; color: var(--accent2); letter-spacing: .5px; }
+.setup-btn {
+  background: var(--surface2); border: 1px solid var(--border); color: var(--muted);
+  border-radius: 10px; padding: 6px 12px; font-size: 13px; cursor: pointer;
+  transition: color .2s;
+}
+.setup-btn:active { color: var(--text); }
+#messages {
+  flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 2px;
+}
+#messages::-webkit-scrollbar { width: 3px; }
+#messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+.msg {
+  max-width: 86%; padding: 11px 15px; border-radius: 18px;
+  font-size: 15px; line-height: 1.55; word-break: break-word;
+  animation: fadeIn .2s ease;
+}
+@keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:none} }
+.msg.user { background: var(--accent); color: #fff; align-self: flex-end; border-bottom-right-radius: 6px; }
+.msg.ai {
+  background: var(--surface); color: var(--text); align-self: flex-start;
+  border-bottom-left-radius: 6px; border: 1px solid var(--border);
+}
+.msg.sys {
+  background: transparent; color: var(--muted); font-size: 12px;
+  align-self: center; border: none; padding: 2px 0;
+}
+#transcript-strip {
+  flex-shrink: 0; min-height: 26px; display: flex; align-items: center; margin: 6px 0 2px;
+}
+#interim {
+  color: var(--muted); font-size: 14px; font-style: italic;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%;
+}
+#status-bar {
+  flex-shrink: 0; margin-bottom: 10px; min-height: 20px; text-align: center;
+  font-size: 13px; color: var(--muted); letter-spacing: .3px;
+}
+#status-bar.listening { color: var(--ok); }
+#status-bar.thinking  { color: var(--accent2); }
+#status-bar.speaking  { color: var(--warn); }
+#status-bar.error     { color: var(--err); }
+.btn-area {
+  flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+  gap: 20px; padding-bottom: 4px;
+}
+#mic-btn {
+  width: 76px; height: 76px; border-radius: 50%; border: none; background: var(--accent);
+  color: #fff; font-size: 32px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: transform .15s, background .2s;
+  -webkit-tap-highlight-color: transparent; user-select: none;
+}
+#mic-btn:active { transform: scale(.93); }
+#mic-btn.listening { background: var(--err); animation: pulse 1.1s infinite; }
+#mic-btn.busy { background: var(--surface2); opacity: .6; pointer-events: none; }
+@keyframes pulse {
+  0%{box-shadow:0 0 0 0 rgba(239,68,68,.5)}
+  70%{box-shadow:0 0 0 18px rgba(239,68,68,0)}
+  100%{box-shadow:0 0 0 0 rgba(239,68,68,0)}
+}
+.side-btn {
+  width: 46px; height: 46px; border-radius: 50%;
+  border: 1px solid var(--border); background: var(--surface2);
+  color: var(--muted); font-size: 19px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  -webkit-tap-highlight-color: transparent; transition: color .2s;
+}
+.side-btn:active { color: var(--text); }
+/* Modal */
+#modal-bg {
+  display: none; position: fixed; inset: 0; background: rgba(0,0,0,.75);
+  z-index: 100; align-items: center; justify-content: center; padding: 20px;
+}
+#modal-bg.show { display: flex; }
+.modal {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
+  padding: 24px 20px; width: 100%; max-width: 420px;
+}
+.modal h2 { font-size: 17px; margin-bottom: 18px; color: var(--accent2); }
+.modal label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 5px; }
+.modal input, .modal textarea, .modal select {
+  width: 100%; background: var(--bg); border: 1px solid var(--border);
+  border-radius: 10px; color: var(--text); padding: 10px 12px;
+  font-size: 14px; margin-bottom: 14px; outline: none; font-family: inherit;
+}
+.modal input:focus, .modal textarea:focus, .modal select:focus { border-color: var(--accent); }
+.modal textarea { resize: vertical; min-height: 80px; }
+.modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+.btn-cancel {
+  background: var(--surface2); border: 1px solid var(--border); color: var(--muted);
+  padding: 10px 18px; border-radius: 10px; font-size: 14px; cursor: pointer;
+}
+.btn-save {
+  background: var(--accent); border: none; color: #fff;
+  padding: 10px 22px; border-radius: 10px; font-size: 14px; cursor: pointer; font-weight: 600;
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">FMC 語音助理</div>
+  <button class="setup-btn" onclick="openModal()">⚙️ 設定</button>
+</div>
+
+<div id="messages">
+  <div class="msg sys">按麥克風開始說話</div>
+</div>
+
+<div id="transcript-strip"><span id="interim"></span></div>
+<div id="status-bar">就緒</div>
+
+<div class="btn-area">
+  <button class="side-btn" onclick="stopSpeaking()" title="停止朗讀">⏹</button>
+  <button id="mic-btn" onclick="toggleMic()">🎙</button>
+  <button class="side-btn" onclick="clearChat()" title="清除對話">🗑</button>
+</div>
+
+<div id="modal-bg">
+  <div class="modal">
+    <h2>⚙️ 設定</h2>
+    <label>Claude API Key</label>
+    <input type="password" id="cfg-apikey" placeholder="sk-ant-api03-...">
+    <label>語音識別 / 朗讀語言</label>
+    <select id="cfg-lang">
+      <option value="zh-TW">繁體中文（台灣）</option>
+      <option value="zh-CN">簡體中文</option>
+      <option value="en-US">English</option>
+      <option value="ja-JP">日本語</option>
+    </select>
+    <label>系統提示（選填）</label>
+    <textarea id="cfg-system" placeholder="例：你是 FMC 健身工作室助理，回覆要簡短精確…"></textarea>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">取消</button>
+      <button class="btn-save" onclick="saveConfig()">儲存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Config ────────────────────────────────────────────────────────
+var cfg = {
+  apiKey: '',
+  lang: 'zh-TW',
+  system: '你是 FMC 健身工作室的助理。回覆請簡短精確，使用繁體中文。'
+};
+function loadConfig() {
+  try { var s = localStorage.getItem('fmc_voice_cfg'); if (s) Object.assign(cfg, JSON.parse(s)); } catch(e) {}
+}
+function saveConfig() {
+  cfg.apiKey = document.getElementById('cfg-apikey').value.trim();
+  cfg.lang = document.getElementById('cfg-lang').value;
+  var sys = document.getElementById('cfg-system').value.trim();
+  if (sys) cfg.system = sys;
+  try { localStorage.setItem('fmc_voice_cfg', JSON.stringify(cfg)); } catch(e) {}
+  closeModal();
+  setStatus('設定已儲存', '');
+}
+function openModal() {
+  document.getElementById('cfg-apikey').value = cfg.apiKey;
+  document.getElementById('cfg-lang').value = cfg.lang;
+  document.getElementById('cfg-system').value = cfg.system;
+  document.getElementById('modal-bg').classList.add('show');
+}
+function closeModal() { document.getElementById('modal-bg').classList.remove('show'); }
+
+// ── State ─────────────────────────────────────────────────────────
+var isListening = false;
+var isBusy = false;
+var recognition = null;
+var currentUtterance = null;
+var chatHistory = [];
+var silenceTimer = null;
+var hasSpoken = false;
+var SILENCE_MS = 1600;
+
+// ── UI ────────────────────────────────────────────────────────────
+function setStatus(text, state) {
+  var el = document.getElementById('status-bar');
+  el.textContent = text;
+  el.className = state || '';
+}
+function setMicState(state) {
+  var btn = document.getElementById('mic-btn');
+  btn.className = state || '';
+  if (state === 'listening') btn.textContent = '⏺';
+  else if (state === 'busy') btn.textContent = '⏳';
+  else btn.textContent = '🎙';
+}
+function addMsg(role, text) {
+  var el = document.createElement('div');
+  el.className = 'msg ' + role;
+  el.textContent = text;
+  var msgs = document.getElementById('messages');
+  msgs.appendChild(el);
+  setTimeout(function() { msgs.scrollTo({ top: msgs.scrollHeight, behavior: 'smooth' }); }, 50);
+}
+function clearChat() {
+  document.getElementById('messages').innerHTML = '<div class="msg sys">對話已清除</div>';
+  chatHistory = [];
+}
+function setInterim(t) { document.getElementById('interim').textContent = t; }
+
+// ── Speech Recognition ────────────────────────────────────────────
+function startListening() {
+  if (!cfg.apiKey) { openModal(); return; }
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { setStatus('此裝置不支援語音辨識', 'error'); return; }
+
+  isListening = true;
+  hasSpoken = false;
+  setMicState('listening');
+  setStatus('聆聽中…', 'listening');
+
+  recognition = new SR();
+  recognition.lang = cfg.lang;
+  recognition.continuous = true;
+  recognition.interimResults = true;
+
+  recognition.onresult = function(e) {
+    var interim = '', final = '';
+    for (var i = e.resultIndex; i < e.results.length; i++) {
+      if (e.results[i].isFinal) final += e.results[i][0].transcript;
+      else interim += e.results[i][0].transcript;
+    }
+    if (interim) { setInterim(interim); hasSpoken = true; }
+    if (final) {
+      setInterim('');
+      hasSpoken = true;
+      clearTimeout(silenceTimer);
+      silenceTimer = setTimeout(function() { stopAndSend(final.trim()); }, SILENCE_MS);
+    }
+  };
+
+  recognition.onspeechend = function() {
+    if (hasSpoken) {
+      clearTimeout(silenceTimer);
+      silenceTimer = setTimeout(function() { stopRecognition(); }, SILENCE_MS);
+    }
+  };
+
+  // Keep alive on mobile (auto-stops after ~60s without speech)
+  recognition.onend = function() {
+    if (isListening && !isBusy) {
+      try { recognition.start(); } catch(e) {}
+    }
+  };
+
+  recognition.onerror = function(e) {
+    if (e.error === 'no-speech' || e.error === 'aborted') return;
+    setStatus('語音錯誤：' + e.error, 'error');
+    stopListening();
+  };
+
+  try { recognition.start(); } catch(e) {
+    setStatus('無法啟動麥克風', 'error');
+    isListening = false;
+    setMicState('');
+  }
+}
+
+function stopRecognition() {
+  if (recognition) { recognition.onend = null; try { recognition.stop(); } catch(e) {} }
+}
+
+function stopListening() {
+  isListening = false;
+  clearTimeout(silenceTimer);
+  setInterim('');
+  if (recognition) { recognition.onend = null; try { recognition.stop(); } catch(e) {} recognition = null; }
+  if (!isBusy) { setMicState(''); setStatus('就緒', ''); }
+}
+
+function stopAndSend(text) {
+  if (!text) { stopListening(); return; }
+  stopListening();
+  sendToAI(text);
+}
+
+function toggleMic() {
+  if (isBusy) return;
+  if (isListening) { clearTimeout(silenceTimer); stopListening(); }
+  else { startListening(); }
+}
+
+// ── Claude API ────────────────────────────────────────────────────
+async function sendToAI(userText) {
+  isBusy = true;
+  addMsg('user', userText);
+  chatHistory.push({ role: 'user', content: userText });
+  setMicState('busy');
+  setStatus('思考中…', 'thinking');
+
+  try {
+    var res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': cfg.apiKey,
+        'anthropic-version': '2023-06-01'
+      },
+      body: JSON.stringify({
+        model: 'claude-haiku-5-5',
+        max_tokens: 1024,
+        system: cfg.system,
+        messages: chatHistory.slice(-14)
+      })
+    });
+
+    if (!res.ok) {
+      var errText = await res.text();
+      throw new Error('API ' + res.status + ': ' + errText.slice(0, 100));
+    }
+
+    var data = await res.json();
+    var reply = (data.content || []).find(function(b) { return b.type === 'text'; });
+    reply = reply ? reply.text : '';
+    if (!reply) throw new Error('空回覆');
+
+    chatHistory.push({ role: 'assistant', content: reply });
+    addMsg('ai', reply);
+    speak(reply);
+
+  } catch(e) {
+    addMsg('ai', '❌ ' + e.message);
+    setStatus(e.message.slice(0, 60), 'error');
+    isBusy = false;
+    setMicState('');
+  }
+}
+
+// ── TTS ───────────────────────────────────────────────────────────
+function speak(text) {
+  if (!window.speechSynthesis) {
+    isBusy = false; setMicState(''); setStatus('就緒（此裝置不支援語音朗讀）', ''); return;
+  }
+  speechSynthesis.cancel();
+
+  // Strip markdown symbols for cleaner speech
+  var plain = text.replace(/[*_`#>~]/g, '').replace(/\n+/g, '，').trim();
+
+  currentUtterance = new SpeechSynthesisUtterance(plain);
+  currentUtterance.lang = cfg.lang;
+  currentUtterance.rate = 1.05;
+
+  setStatus('回覆中…', 'speaking');
+
+  currentUtterance.onend = function() {
+    isBusy = false;
+    currentUtterance = null;
+    setMicState('');
+    setStatus('就緒，再次按麥克風繼續', '');
+  };
+  currentUtterance.onerror = function() {
+    isBusy = false;
+    currentUtterance = null;
+    setMicState('');
+    setStatus('就緒', '');
+  };
+
+  speechSynthesis.speak(currentUtterance);
+}
+
+function stopSpeaking() {
+  if (speechSynthesis) speechSynthesis.cancel();
+  isBusy = false;
+  currentUtterance = null;
+  setMicState('');
+  setStatus('就緒', '');
+}
+
+// ── Init ──────────────────────────────────────────────────────────
+loadConfig();
+if (!cfg.apiKey) {
+  setTimeout(function() {
+    addMsg('sys', '請先點右上角 ⚙️ 填入 Claude API Key');
+    openModal();
+  }, 400);
+} else {
+  setStatus('就緒，按麥克風開始', '');
+}
+
+// iOS: prevent speechSynthesis from going silent after 15s
+setInterval(function() {
+  if (!isBusy && window.speechSynthesis && !speechSynthesis.speaking) {
+    speechSynthesis.pause();
+    speechSynthesis.resume();
+  }
+}, 10000);
+</script>
+</body>
+</html>
