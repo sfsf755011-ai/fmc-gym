@@ -1,0 +1,10 @@
+name = "fmc-health-check"
+main = "health-check.js"
+compatibility_date = "2024-01-01"
+
+[triggers]
+crons = ["0 * * * *"]
+
+[[services]]
+binding = "BOT"
+service = "fmc-line-bot"
