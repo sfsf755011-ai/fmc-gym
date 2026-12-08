@@ -4290,7 +4290,7 @@ function renderEditStuQuicklist(list){
     var payBg=payStatus==='paid'?'badge-green':payStatus==='partial'?'badge-amber':payStatus==='overdue'?'badge-red':'badge-red';
     var payText=payStatus==='paid'?'已付清':payStatus==='partial'?'部分付款':payStatus==='overdue'?'⚠️ 逾期':'未付款';
     var nextUnpaid=null,nextCi=-1,nextIi=-1;
-    (s.contracts||[]).forEach(function(c,ci){c.installments.forEach(function(ins,ii){if(!ins.paid&&!nextUnpaid){nextUnpaid=ins;nextCi=ci;nextIi=ii;}});});
+    (s.contracts||[]).forEach(function(c,ci){(c.installments||[]).forEach(function(ins,ii){if(!ins.paid&&!nextUnpaid){nextUnpaid=ins;nextCi=ci;nextIi=ii;}});});
     var payAction=nextUnpaid
       ?'<button onclick="event.stopPropagation();quickMarkPaid('+s.id+','+nextCi+','+nextIi+')" style="padding:4px 10px;border-radius:6px;background:var(--green);color:#fff;border:none;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap">✓ 標記第'+nextUnpaid.seq+'期已付</button>'
       :'<span style="font-size:11px;color:var(--text3)">—</span>';
