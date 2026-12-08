@@ -1278,6 +1278,16 @@ function fbSaveAll() {
   });
 }
 
+// Firebase 不存空陣列，合約的 installments 可能整個消失，載入時補回空陣列
+function normalizeContracts(list) {
+  list.forEach(function(s) {
+    if (!Array.isArray(s.contracts)) { s.contracts = s.contracts ? Object.values(s.contracts) : []; }
+    s.contracts.forEach(function(c) {
+      if (c && !Array.isArray(c.installments)) c.installments = c.installments ? Object.values(c.installments) : [];
+    });
+  });
+}
+
 function fbLoadAll(cb) {
   fbdb.ref('data').once('value', function(snap) {
     var val = snap.val() || {};
@@ -1295,6 +1305,7 @@ function fbLoadAll(cb) {
       if (rawStu[i] && rawStu[i].id != null) stuMap[rawStu[i].id] = rawStu[i];
     }
     students = Object.values(stuMap);
+    normalizeContracts(students);
     // 正規化學員的 coach 名稱，對齊 Firebase 教練大小寫
     students.forEach(function(s) {
       if (!s.coach) return;
@@ -1331,6 +1342,7 @@ function startStudentsRealtime() {
     var stuMap = {};
     toArr(rawStu).forEach(function(s) { if (s && s.id != null) stuMap[s.id] = s; });
     students = Object.values(stuMap);
+    normalizeContracts(students);
     // 同步教練名稱大小寫
     if (coaches && coaches.length) {
       students.forEach(function(s) {

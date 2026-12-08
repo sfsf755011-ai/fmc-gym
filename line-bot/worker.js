@@ -28,7 +28,7 @@ function extractMonth(text) {
   const iso = text.match(/(\d{4})-(\d{1,2})/);
   if (iso) return `${iso[1]}-${iso[2].padStart(2,'0')}`;
   const zh = ['一','二','三','四','五','六','七','八','九','十','十一','十二'];
-  for (let i=0;i<12;i++) if (text.includes(zh[i]+'月')) return `${now.getFullYear()}-${String(i+1).padStart(2,'0')}`;
+  for (let i=11;i>=0;i--) if (text.includes(zh[i]+'月')) return `${now.getFullYear()}-${String(i+1).padStart(2,'0')}`;
   if (text.includes('上個月')||text.includes('上月')) {
     const d = new Date(now.getFullYear(), now.getMonth()-1, 1);
     return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
@@ -45,7 +45,12 @@ async function aiParseExpense(text, apiKey) {
   if (!res.ok) throw new Error('AI error ' + res.status);
   const d = await res.json();
   const raw = (d.content||[]).find(b=>b.type==='text')?.text || '{}';
-  return JSON.parse(raw.trim());
+  const exp = JSON.parse(raw.trim());
+  if (!exp.error) {
+    exp.amount = Number(exp.amount);
+    if (!Number.isFinite(exp.amount)) return { error: '無法解析' };
+  }
+  return exp;
 }
 
 async function fbWrite(path, data) {
@@ -245,11 +250,12 @@ export default {
       return new Response('Method Not Allowed', { status: 405 });
     }
 
-    const rawBody = await request.text();
+    const rawBodyBuffer = await request.arrayBuffer();
+    const rawBody = new TextDecoder('utf-8').decode(rawBodyBuffer);
 
     // 驗證 LINE 簽名
     const signature = request.headers.get('X-Line-Signature');
-    if (!signature || !(await verifySignature(rawBody, signature, env.LINE_CHANNEL_SECRET))) {
+    if (!signature || !(await verifySignature(rawBodyBuffer, signature, env.LINE_CHANNEL_SECRET))) {
       console.error('Signature verification failed');
       return new Response('Forbidden', { status: 403 });
     }
@@ -288,6 +294,12 @@ const MENU_SKIP_TEXTS = [
   '團課預約及購買方案',
   '最新消息',
   '關於我們',
+  '預約系統',
+  '前台簽到',
+  '後台簽到',
+  '學習資源',
+  '後台系統',
+  '前台系統',
 ];
 
 async function getHistory(kv, userId) {
@@ -341,25 +353,29 @@ async function handleEvents(events, env) {
       continue;
     }
 
+    // 群組/聊天室訊息一律不處理（避免在群組中自動回覆）
+    if (event.source && (event.source.type === 'group' || event.source.type === 'room')) continue;
+
     if (event.type !== 'message' || event.message.type !== 'text') continue;
     if (event.source && event.source.type === 'bot') continue;
 
-    // 全域關閉自動回覆
+    const userText = event.message.text?.trim() ?? '';
+    if (!userText) continue;
+
+    // ── 管理員記帳路由（限定 ADMIN_LINE_USER_ID，不受 global:bot_off 影響）──
+    if (env.ADMIN_LINE_USER_ID && userId === env.ADMIN_LINE_USER_ID) {
+      try { await handleAdminMessage(userText, event.replyToken, userId, env); } catch(e) { console.error('Admin handler error:', e); }
+      continue;
+    }
+
+    // 全域關閉自動回覆（一般用戶）
     const globalOff = await env.CHAT_HISTORY.get('global:bot_off');
     if (globalOff === '1') continue;
 
     // 若目前是手動模式，不自動回覆
     if (userId && await isManualMode(env.CHAT_HISTORY, userId)) continue;
 
-    const userText = event.message.text?.trim() ?? '';
-    if (!userText) continue;
-    console.log('Received message:', userText.slice(0, 50));
-
-    // ── 管理員記帳路由（限定 ADMIN_LINE_USER_ID）──
-    if (env.ADMIN_LINE_USER_ID && userId === env.ADMIN_LINE_USER_ID) {
-      try { await handleAdminMessage(userText, event.replyToken, userId, env); } catch(e) { console.error('Admin handler error:', e); }
-      continue;
-    }
+    console.log('[MSG] userId:', userId, '| text:', userText.slice(0, 30));
 
     // 若是選單按鈕觸發的預設文字，跳過不回覆（LINE 本身已有預設回應）
     if (MENU_SKIP_TEXTS.includes(userText)) continue;
@@ -468,16 +484,12 @@ async function sendReply(replyToken, text, accessToken) {
   }
 }
 
-async function verifySignature(body, signature, secret) {
+async function verifySignature(bodyBuffer, signature, secret) {
   const enc = new TextEncoder();
-  const key = await crypto.subtle.importKey(
-    'raw',
-    enc.encode(secret),
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign']
-  );
-  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(body));
-  const expected = btoa(String.fromCharCode(...new Uint8Array(sig)));
-  return signature === expected;
+  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', key, bodyBuffer);
+  const bytes = new Uint8Array(sig);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return signature?.trim() === btoa(bin);
 }
