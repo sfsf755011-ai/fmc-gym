@@ -182,7 +182,34 @@ QS.forEach(([t,src,msg,note],i)=>{
   ta.addEventListener('input', ()=>{ store.set('fmc_q'+n, ta.value); scheduleSave(); });
 });
 $('who').value = store.get('fmc_who') || '';
-$('who').addEventListener('input', ()=>{ store.set('fmc_who', $('who').value); scheduleSave(); });
+$('who').addEventListener('input', ()=>{ store.set('fmc_who', $('who').value); loaded=false; clearTimeout(nameTimer); nameTimer=setTimeout(loadCloud, 700); });
+
+// 先把雲端上同名字的回答載回來，再開始自動儲存，避免換裝置時空白答案蓋掉雲端
+let loaded=false, nameTimer=null;
+async function loadCloud(){
+  const name=$('who').value.trim();
+  if(!name){ setStatus('err','請先在上面填你的名字，回答才會存到雲端'); return; }
+  setStatus('saving','正在讀取雲端上的回答…');
+  for(let attempt=1; attempt<=3; attempt++){
+    try{
+      const r=await fetch(`${DB}/${encodeURIComponent(keyOf(name))}.json`,{cache:'no-store'});
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      const cloud=await r.json();
+      let filled=0;
+      if(cloud && cloud.answers){
+        QS.forEach((q,i)=>{ const ta=$('a'+(i+1)), c=cloud.answers['q'+(i+1)]||'';
+          if(!ta.value.trim() && c.trim()){ ta.value=c; store.set('fmc_q'+(i+1), c); filled++; } });
+      }
+      if(name!==$('who').value.trim()) return; // 名字在讀取中被改了，交給下一次讀取
+      loaded=true;
+      if(filled) setStatus('ok',`已從雲端載回 ${filled} 題之前的回答`);
+      else setStatus('ok','準備好了，打字會自動存到雲端');
+      if(QS.some((q,i)=>$('a'+(i+1)).value.trim())) scheduleSave();
+      return;
+    }catch(e){ console.warn('load failed', attempt, e); await new Promise(r=>setTimeout(r,800*attempt)); }
+  }
+  setStatus('err','讀不到雲端資料，請檢查網路後重新整理頁面（先不要打字）');
+}
 
 function collect(){
   const answers = {};
@@ -195,6 +222,7 @@ const hhmm = () => new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:
 let timer=null, saving=false, again=false;
 function scheduleSave(){
   if(!$('who').value.trim()){ setStatus('err','請先在上面填你的名字，回答才會存到雲端'); return; }
+  if(!loaded){ clearTimeout(nameTimer); nameTimer=setTimeout(loadCloud, 300); return; }
   setStatus('saving','正在儲存…');
   clearTimeout(timer); timer=setTimeout(()=>save(false), 900);
 }
@@ -231,6 +259,7 @@ async function submitAll(){
   if(!$('who').value.trim()){ d.className='done err'; d.textContent='請先在上面填你的名字'; $('who').focus(); return; }
   const empty = QS.map((q,i)=>i+1).filter(n=>!$('a'+n).value.trim());
   if(empty.length && !confirm(`第 ${empty.join('、')} 題還沒寫，確定要先送出嗎？`)) return;
+  if(!loaded){ await loadCloud(); if(!loaded){ d.className='done err'; d.textContent='讀不到雲端資料，請檢查網路後再按一次'; return; } }
   clearTimeout(timer);
   $('submitBtn').disabled=true; d.textContent='送出中…';
   while(saving) await new Promise(r=>setTimeout(r,200));
@@ -247,7 +276,7 @@ function copyAll(){
   function fallback(s){ const ta=document.createElement('textarea'); ta.value=s; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); ok(); }
 }
 
-if($('who').value.trim()) setStatus('', '已載入這台裝置上次的內容');
+if($('who').value.trim()) loadCloud(); else setStatus('', '請先在上面填你的名字');
 </script>
 </body>
 </html>
