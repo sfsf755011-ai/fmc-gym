@@ -66,15 +66,14 @@ async function load(){
     const r = await fetch(DB,{cache:'no-store'});
     if(!r.ok) throw new Error('HTTP '+r.status);
     const data = await r.json() || {};
-    const people = Object.values(data).sort((a,b)=>(b.updatedAt||'').localeCompare(a.updatedAt||''));
-    meta.textContent = `共 ${people.length} 位作答・${people.filter(p=>p.submitted).length} 位已送出・更新於 ${fmt(new Date().toISOString())}`;
-    if(!people.length){ list.innerHTML='<div class="empty-all">還沒有人作答</div>'; return; }
+    const people = Object.values(data).filter(p=>p&&p.answers).map(p=>({...p, t:p.submittedAt||p.updatedAt||''})).sort((a,b)=>b.t.localeCompare(a.t));
+    meta.textContent = `共 ${people.length} 份回答（新的在最上面）・讀取時間 ${fmt(new Date().toISOString())}`;
+    if(!people.length){ list.innerHTML='<div class="empty-all">還沒有人送出回答</div>'; return; }
     list.innerHTML = people.map((p,pi)=>`
       <div class="person">
         <div class="top">
           <h2>${esc(p.name)}</h2>
-          <div>${p.submitted?'<span class="badge sub">已送出</span>':'<span class="badge draft">作答中（尚未送出）</span>'}
-          <span class="time">最後更新 ${fmt(p.updatedAt)}</span></div>
+          <div><span class="badge sub">已送出</span> <span class="time">${fmt(p.t)}</span></div>
           <button class="btn ghost" onclick="copyOne(${pi})">複製這位的回答</button>
         </div>
         ${QS.map(([t,msg],i)=>{ const a=(p.answers||{})['q'+(i+1)]||''; return `

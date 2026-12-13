@@ -137,16 +137,16 @@
 
   <h2><span class="tag">Q 1–10</span>請寫下你會怎麼回</h2>
   <div class="card namebox">
-    <label for="who"><b>你的名字</b>（先填名字，回答才會存到雲端）</label>
+    <label for="who"><b>你的名字</b></label>
     <input id="who" placeholder="例如：副店長 小明" autocomplete="name">
   </div>
   <div class="status" id="status">尚未填名字</div>
   <div id="qs"></div>
 
-  <button class="btn" id="submitBtn" onclick="submitAll()">送出給老闆</button>
+  <button class="btn" id="submitBtn" onclick="submitAll()">送出</button>
   <div class="done" id="done"></div>
   <button class="btn ghost" onclick="copyAll()">備用：複製全部回覆（貼到 LINE）</button>
-  <p class="foot">打字時會自動存到雲端，關掉頁面再打開也不會不見。<br>全部寫完按「送出給老闆」就完成了，謝謝！</p>
+  <p class="foot">打字時會先暫存在你的裝置上，關掉頁面再打開也不會不見。<br>全部寫完按「送出」，就會存到老闆的後台，謝謝！</p>
 </div>
 
 <script>
@@ -164,10 +164,7 @@ const QS = [
   ["比價","皮拉提斯廣告","別家皮拉提斯體驗才 $399，你們 $1,399 怎麼差這麼多？"]
 ];
 const $ = id => document.getElementById(id);
-const store = { get(k){ try{return localStorage.getItem(k);}catch(e){return null;} }, set(k,v){ try{localStorage.setItem(k,v);}catch(e){} } };
-
-// Firebase key 不能有 . # $ [ ] /
-const keyOf = name => name.trim().replace(/[.#$\[\]\/\s]+/g,'_').slice(0,60);
+const store = { get(k){ try{return localStorage.getItem(k);}catch(e){return null;} }, set(k,v){ try{localStorage.setItem(k,v);}catch(e){} }, del(k){ try{localStorage.removeItem(k);}catch(e){} } };
 
 const box = $('qs');
 QS.forEach(([t,src,msg,note],i)=>{
@@ -179,96 +176,56 @@ QS.forEach(([t,src,msg,note],i)=>{
   box.appendChild(el);
   const ta = el.querySelector('textarea');
   ta.value = store.get('fmc_q'+n) || '';
-  ta.addEventListener('input', ()=>{ store.set('fmc_q'+n, ta.value); scheduleSave(); });
+  ta.addEventListener('input', ()=>{ store.set('fmc_q'+n, ta.value); draftNote(); });
 });
 $('who').value = store.get('fmc_who') || '';
-$('who').addEventListener('input', ()=>{ store.set('fmc_who', $('who').value); loaded=false; clearTimeout(nameTimer); nameTimer=setTimeout(loadCloud, 700); });
+$('who').addEventListener('input', ()=>{ store.set('fmc_who', $('who').value); draftNote(); });
 
-// 先把雲端上同名字的回答載回來，再開始自動儲存，避免換裝置時空白答案蓋掉雲端
-let loaded=false, nameTimer=null, wasSubmitted=null;
-async function loadCloud(){
-  const name=$('who').value.trim();
-  if(!name){ setStatus('err','請先在上面填你的名字，回答才會存到雲端'); return; }
-  setStatus('saving','正在讀取雲端上的回答…');
-  for(let attempt=1; attempt<=3; attempt++){
-    try{
-      const r=await fetch(`${DB}/${encodeURIComponent(keyOf(name))}.json`,{cache:'no-store'});
-      if(!r.ok) throw new Error('HTTP '+r.status);
-      const cloud=await r.json();
-      let filled=0;
-      wasSubmitted = cloud && cloud.submitted ? (cloud.submittedAt || cloud.updatedAt) : null;
-      if(cloud && cloud.answers){
-        QS.forEach((q,i)=>{ const ta=$('a'+(i+1)), c=cloud.answers['q'+(i+1)]||'';
-          if(!ta.value.trim() && c.trim()){ ta.value=c; store.set('fmc_q'+(i+1), c); filled++; } });
-      }
-      if(name!==$('who').value.trim()) return; // 名字在讀取中被改了，交給下一次讀取
-      loaded=true;
-      if(filled) setStatus('ok',`已從雲端載回 ${filled} 題之前的回答`);
-      else setStatus('ok','準備好了，打字會自動存到雲端');
-      if(QS.some((q,i)=>$('a'+(i+1)).value.trim())) scheduleSave();
-      return;
-    }catch(e){ console.warn('load failed', attempt, e); await new Promise(r=>setTimeout(r,800*attempt)); }
-  }
-  setStatus('err','讀不到雲端資料，請檢查網路後重新整理頁面（先不要打字）');
-}
-
-function collect(){
-  const answers = {};
-  QS.forEach((q,i)=>{ answers['q'+(i+1)] = $('a'+(i+1)).value; });
-  return answers;
-}
 function setStatus(cls, text){ const s=$('status'); s.className='status '+cls; s.textContent=text; }
-const hhmm = () => new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'});
+function draftNote(){ setStatus('saving','草稿已暫存在這台裝置・寫完請按最下面的「送出」'); }
+function collect(){ const a={}; QS.forEach((q,i)=>{ a['q'+(i+1)] = $('a'+(i+1)).value; }); return a; }
 
-let timer=null, saving=false, again=false;
-function scheduleSave(){
-  if(!$('who').value.trim()){ setStatus('err','請先在上面填你的名字，回答才會存到雲端'); return; }
-  if(!loaded){ clearTimeout(nameTimer); nameTimer=setTimeout(loadCloud, 300); return; }
-  setStatus('saving','正在儲存…');
-  clearTimeout(timer); timer=setTimeout(()=>save(false), 900);
-}
-
-// 寫入後再讀回來比對，確定雲端真的存到了
-async function save(submitted){
-  const name=$('who').value.trim(); if(!name) return false;
-  if(saving){ again=true; return false; }
-  saving=true;
-  const body = { name, answers: collect(), updatedAt: new Date().toISOString(), submitted: !!(submitted || wasSubmitted) };
-  if(submitted) body.submittedAt = body.updatedAt; else if(wasSubmitted) body.submittedAt = wasSubmitted;
-  const url = `${DB}/${encodeURIComponent(keyOf(name))}.json`;
-  let ok=false;
-  for(let attempt=1; attempt<=3 && !ok; attempt++){
-    try{
-      const r = await fetch(url,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-      if(!r.ok) throw new Error('HTTP '+r.status);
-      const back = await (await fetch(url,{cache:'no-store'})).json();
-      // Firebase 會把欄位重新排序、也可能省略空字串，所以逐題比對
-      ok = !!back && back.updatedAt===body.updatedAt && back.name===body.name &&
-        Object.keys(body.answers).every(k => ((back.answers||{})[k]||'') === (body.answers[k]||''));
-      if(!ok) throw new Error('verify mismatch');
-    }catch(e){ console.warn('save failed', attempt, e); await new Promise(r=>setTimeout(r, 800*attempt)); }
-  }
-  saving=false;
-  if(ok && submitted) wasSubmitted = body.submittedAt;
-  if(ok) setStatus('ok', (submitted?'已送出 ✓ ':(wasSubmitted?'已送出，修改已更新 ✓ ':'已儲存到雲端 ✓ '))+hhmm());
-  else setStatus('err','儲存失敗，請檢查網路，或用最下面的「複製全部回覆」貼到 LINE');
-  if(again){ again=false; save(false); }
-  return ok;
-}
-
+// 每次送出都用 POST 新增一筆（Firebase 自動產生不重複的編號），絕不覆蓋別人的紀錄；
+// 寫入後再讀回來逐題比對，確定後台真的存到了才算成功。
+let sending=false;
 async function submitAll(){
   const d=$('done'); d.className='done';
-  if(!$('who').value.trim()){ d.className='done err'; d.textContent='請先在上面填你的名字'; $('who').focus(); return; }
-  const empty = QS.map((q,i)=>i+1).filter(n=>!$('a'+n).value.trim());
-  if(empty.length && !confirm(`第 ${empty.join('、')} 題還沒寫，確定要先送出嗎？`)) return;
-  if(!loaded){ await loadCloud(); if(!loaded){ d.className='done err'; d.textContent='讀不到雲端資料，請檢查網路後再按一次'; return; } }
-  clearTimeout(timer);
-  $('submitBtn').disabled=true; d.textContent='送出中…';
-  while(saving) await new Promise(r=>setTimeout(r,200));
-  const ok = await save(true);
-  $('submitBtn').disabled=false;
-  if(ok){ d.textContent='已送出，老闆那邊看得到了！之後還想修改，直接改內容會自動更新。'; }
-  else { d.className='done err'; d.textContent='送出失敗。請按下面的「複製全部回覆」，貼到 LINE 傳給老闆。'; }
+  const name=$('who').value.trim();
+  if(!name){ d.className='done err'; d.textContent='請先在上面填你的名字'; $('who').focus(); $('who').scrollIntoView({block:'center'}); return; }
+  const answers=collect();
+  const empty = QS.map((q,i)=>i+1).filter(n=>!answers['q'+n].trim());
+  if(empty.length===QS.length){ d.className='done err'; d.textContent='還沒有寫任何回覆喔'; return; }
+  if(empty.length && !confirm(`第 ${empty.join('、')} 題還沒寫，確定要送出嗎？`)) return;
+  if(sending) return; sending=true;
+  $('submitBtn').disabled=true; d.textContent='送出中…'; setStatus('saving','送出中…');
+  const body={ name, answers, submittedAt:new Date().toISOString() };
+  let id=null, ok=false;
+  for(let attempt=1; attempt<=3 && !ok; attempt++){
+    try{
+      if(!id){
+        const r=await fetch(`${DB}.json`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+        if(!r.ok) throw new Error('HTTP '+r.status);
+        id=(await r.json()).name;
+        if(!id) throw new Error('no id');
+      }
+      const back=await (await fetch(`${DB}/${id}.json`,{cache:'no-store'})).json();
+      ok = !!back && back.name===name && back.submittedAt===body.submittedAt &&
+        Object.keys(answers).every(k => ((back.answers||{})[k]||'') === (answers[k]||''));
+      if(!ok) throw new Error('verify mismatch');
+    }catch(e){ console.warn('submit failed', attempt, e); await new Promise(r=>setTimeout(r,800*attempt)); }
+  }
+  sending=false; $('submitBtn').disabled=false;
+  if(ok){
+    // 清空表單，下一個人可以直接接著填
+    QS.forEach((q,i)=>{ $('a'+(i+1)).value=''; store.del('fmc_q'+(i+1)); });
+    $('who').value=''; store.del('fmc_who');
+    setStatus('ok', `${name} 的回答已送出 ✓ ${new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'})}`);
+    d.textContent=`送出成功！老闆在後台看得到「${name}」的回答了。表單已清空，下一位可以直接填寫。`;
+    window.scrollTo({top:0,behavior:'smooth'});
+  }else{
+    setStatus('err','送出失敗，內容還在畫面上沒有不見');
+    d.className='done err'; d.textContent='送出失敗。請檢查網路後再按一次「送出」，或按下面的「複製全部回覆」貼到 LINE 傳給老闆。';
+  }
 }
 
 function copyAll(){
@@ -278,7 +235,7 @@ function copyAll(){
   function fallback(s){ const ta=document.createElement('textarea'); ta.value=s; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); ok(); }
 }
 
-if($('who').value.trim()) loadCloud(); else setStatus('', '請先在上面填你的名字');
+setStatus('', QS.some((q,i)=>$('a'+(i+1)).value.trim()) ? '已載入這台裝置上次的草稿・寫完請按最下面的「送出」' : '先填名字，寫完按最下面的「送出」');
 </script>
 </body>
 </html>
