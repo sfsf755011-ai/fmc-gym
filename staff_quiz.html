@@ -185,7 +185,7 @@ $('who').value = store.get('fmc_who') || '';
 $('who').addEventListener('input', ()=>{ store.set('fmc_who', $('who').value); loaded=false; clearTimeout(nameTimer); nameTimer=setTimeout(loadCloud, 700); });
 
 // 先把雲端上同名字的回答載回來，再開始自動儲存，避免換裝置時空白答案蓋掉雲端
-let loaded=false, nameTimer=null;
+let loaded=false, nameTimer=null, wasSubmitted=null;
 async function loadCloud(){
   const name=$('who').value.trim();
   if(!name){ setStatus('err','請先在上面填你的名字，回答才會存到雲端'); return; }
@@ -196,6 +196,7 @@ async function loadCloud(){
       if(!r.ok) throw new Error('HTTP '+r.status);
       const cloud=await r.json();
       let filled=0;
+      wasSubmitted = cloud && cloud.submitted ? (cloud.submittedAt || cloud.updatedAt) : null;
       if(cloud && cloud.answers){
         QS.forEach((q,i)=>{ const ta=$('a'+(i+1)), c=cloud.answers['q'+(i+1)]||'';
           if(!ta.value.trim() && c.trim()){ ta.value=c; store.set('fmc_q'+(i+1), c); filled++; } });
@@ -232,8 +233,8 @@ async function save(submitted){
   const name=$('who').value.trim(); if(!name) return false;
   if(saving){ again=true; return false; }
   saving=true;
-  const body = { name, answers: collect(), updatedAt: new Date().toISOString(), submitted: !!submitted };
-  if(submitted) body.submittedAt = body.updatedAt;
+  const body = { name, answers: collect(), updatedAt: new Date().toISOString(), submitted: !!(submitted || wasSubmitted) };
+  if(submitted) body.submittedAt = body.updatedAt; else if(wasSubmitted) body.submittedAt = wasSubmitted;
   const url = `${DB}/${encodeURIComponent(keyOf(name))}.json`;
   let ok=false;
   for(let attempt=1; attempt<=3 && !ok; attempt++){
@@ -248,7 +249,8 @@ async function save(submitted){
     }catch(e){ console.warn('save failed', attempt, e); await new Promise(r=>setTimeout(r, 800*attempt)); }
   }
   saving=false;
-  if(ok) setStatus('ok', (submitted?'已送出 ✓ ':'已儲存到雲端 ✓ ')+hhmm());
+  if(ok && submitted) wasSubmitted = body.submittedAt;
+  if(ok) setStatus('ok', (submitted?'已送出 ✓ ':(wasSubmitted?'已送出，修改已更新 ✓ ':'已儲存到雲端 ✓ '))+hhmm());
   else setStatus('err','儲存失敗，請檢查網路，或用最下面的「複製全部回覆」貼到 LINE');
   if(again){ again=false; save(false); }
   return ok;
