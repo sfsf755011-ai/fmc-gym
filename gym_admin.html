@@ -164,18 +164,6 @@ tr:hover td{background:var(--bg2)}
 </head>
 <body>
 
-<!-- 登入畫面 -->
-<div id="login-screen">
-  <div class="login-box">
-    <h1>🔐 後台管理</h1>
-    <p>請輸入管理員密碼</p>
-    <div class="login-err" id="login-err">密碼錯誤，請再試一次</div>
-    <input class="pw-input" id="pw-input" type="password" placeholder="請輸入密碼" onkeydown="if(event.key==='Enter')doLogin()">
-    <button class="login-btn" onclick="doLogin()">登入</button>
-    <div class="login-hint">預設密碼：1234（可在後台更改）</div>
-  </div>
-</div>
-
 <!-- 主程式 -->
 <div id="app">
   <div class="mobile-menu-btn">
@@ -1529,39 +1517,25 @@ function collectInst(prefix,periods,total){
 }
 
 // ── 登入 ──
-function doLogin(){
-  const pw=document.getElementById('pw-input').value;
-  const errEl=document.getElementById('login-err');
-  errEl.textContent='連線中...';
-  errEl.style.display='block';
-  errEl.style.background='var(--blue-bg)';
-  errEl.style.color='var(--blue-text)';
+// 教練登入（fmc-auth.js）成功後直接進後台
+var _adminEntered=false;
+function enterAdmin(){
+  if(_adminEntered)return;
+  _adminEntered=true;
   fbLoadAll(function(){
-    if(pw===_adminPw){
-      errEl.style.display='none';
-      document.getElementById('login-screen').style.display='none';
-      document.getElementById('app').classList.add('visible');
-      startStudentsRealtime();
-      renderDashboard();
-      setInterval(()=>{
-        const el=document.getElementById('sb-time');
-        if(el)el.textContent=new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'});
-      },1000);
-    } else {
-      errEl.style.background='';errEl.style.color='';
-      errEl.textContent='密碼錯誤，請再試一次';
-      errEl.style.display='block';
-      document.getElementById('pw-input').value='';
-    }
+    document.getElementById('app').classList.add('visible');
+    startStudentsRealtime();
+    renderDashboard();
+    setInterval(()=>{
+      const el=document.getElementById('sb-time');
+      if(el)el.textContent=new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'});
+    },1000);
   });
 }
 function doLogout(){
-  document.getElementById('app').classList.remove('visible');
-  document.getElementById('login-screen').style.display='flex';
-  document.getElementById('pw-input').value='';
-  document.getElementById('login-err').style.display='none';
+  if(confirm('確定要登出嗎？'))firebase.auth().signOut().then(function(){location.reload();});
 }
-document.getElementById('pw-input').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
+firebase.auth().onAuthStateChanged(function(user){if(user)enterAdmin();});
 
 // ── 頁面切換 ──
 function toggleMobileMenu(){
