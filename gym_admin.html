@@ -2701,6 +2701,7 @@ function _pilatesRevenue(pilatesCoachKey,monthStr){
 
 function _buildRevDetails(coachKey,coachDisplayName,monthStr,onlyCompany){
   var details=[];
+  var _pilIds=['p-single','p1v1-10','pilates-addon-4'];
   var _bdnLower=(coachDisplayName||'').toLowerCase();
   // 1. 自有學生業績（皮拉提斯費用分配）
   students.forEach(function(s){
@@ -2716,7 +2717,7 @@ function _buildRevDetails(coachKey,coachDisplayName,monthStr,onlyCompany){
           var mainAmt=Math.max(0,i.amount-perInst);
           if(mainAmt>0){
             var lbl=(c.planLabel||(c.sessions+'堂合約'))+' (扣皮拉提斯/期)';
-            details.push({name:s.name,plan:lbl,seq:i.seq,amount:mainAmt,paidDate:i.paidDate,method:i.method});
+            details.push({name:s.name,plan:lbl,seq:i.seq,amount:mainAmt,paidDate:i.paidDate,method:i.method,kind:_pilIds.indexOf(c.planId)!==-1?'pilates':'strength'});
           }
         });
       } else {
@@ -2727,7 +2728,7 @@ function _buildRevDetails(coachKey,coachDisplayName,monthStr,onlyCompany){
           var mainAmt=Math.max(0,i.amount-d);
           if(mainAmt>0){
             var lbl=(c.planLabel||(c.sessions+'堂合約'))+(d>0?' (扣皮拉提斯)':'');
-            details.push({name:s.name,plan:lbl,seq:i.seq,amount:mainAmt,paidDate:i.paidDate,method:i.method});
+            details.push({name:s.name,plan:lbl,seq:i.seq,amount:mainAmt,paidDate:i.paidDate,method:i.method,kind:_pilIds.indexOf(c.planId)!==-1?'pilates':'strength'});
           }
         });
       }
@@ -2743,13 +2744,13 @@ function _buildRevDetails(coachKey,coachDisplayName,monthStr,onlyCompany){
         var perInstAmt=(c.pilateSessions*PILATES_PRICE_PER_SESSION)/paidInsts.length;
         paidInsts.forEach(function(i){
           if(!i.paidDate.startsWith(monthStr))return;
-          details.push({name:s.name,plan:(c.planLabel||'')+'・皮拉提斯（分期）',seq:i.seq,amount:perInstAmt,paidDate:i.paidDate,method:i.method});
+          details.push({name:s.name,plan:(c.planLabel||'')+'・皮拉提斯（分期）',seq:i.seq,amount:perInstAmt,paidDate:i.paidDate,method:i.method,kind:'pilates'});
         });
       } else {
         var firstPaid=paidInsts.reduce(function(a,b){return a.paidDate<b.paidDate?a:b;});
         if(!firstPaid.paidDate.startsWith(monthStr))return;
         var pAmt=c.pilateSessions*PILATES_PRICE_PER_SESSION;
-        details.push({name:s.name,plan:(c.planLabel||'')+'・皮拉提斯（'+c.pilateSessions+'堂）',seq:firstPaid.seq,amount:pAmt,paidDate:firstPaid.paidDate,method:firstPaid.method});
+        details.push({name:s.name,plan:(c.planLabel||'')+'・皮拉提斯（'+c.pilateSessions+'堂）',seq:firstPaid.seq,amount:pAmt,paidDate:firstPaid.paidDate,method:firstPaid.method,kind:'pilates'});
       }
     });
   });
@@ -2760,7 +2761,7 @@ function _buildRevDetails(coachKey,coachDisplayName,monthStr,onlyCompany){
       var countDate=tc.convertedDate||tc.date;
       if(!countDate||!countDate.startsWith(monthStr))return;
       if((tc.coach||'').toLowerCase()!==_bdnLower)return;
-      details.push({name:tc.name,plan:'體驗成交',seq:'試',amount:tc.revenue,paidDate:countDate,method:'體驗費'});
+      details.push({name:tc.name,plan:'體驗成交',seq:'試',amount:tc.revenue,paidDate:countDate,method:'體驗費',kind:'trial'});
     });
   }
   details.sort(function(a,b){return a.paidDate>b.paidDate?-1:1;});
@@ -2781,6 +2782,14 @@ function _sessionSplitNote(recs){
 }
 function _sessionTotalCard(recs){
   return '<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">總堂數</div><div style="font-size:22px;font-weight:700">'+recs.length+' 堂</div>'+_sessionSplitNote(recs)+'</div>';
+}
+// Apple 薪資單：當月業績拆成體驗成交／重訓／皮拉提斯（只顯示，不影響薪資計算）
+function _revenueSplitNote(coachKey,details){
+  if(coachKey!=='apple')return '';
+  var sum={trial:0,strength:0,pilates:0};
+  details.forEach(function(d){sum[d.kind]+=d.amount;});
+  return '<div style="font-size:11px;color:rgba(255,255,255,.75);margin-top:4px;line-height:1.7">'
+    +'體驗成交：'+fmtMoney(sum.trial)+'<br>重訓課程：'+fmtMoney(sum.strength)+'<br>皮拉提斯：'+fmtMoney(sum.pilates)+'</div>';
 }
 function _coachMonthRecs(dispName,month){
   var cn=(dispName||'').toLowerCase();
@@ -2885,7 +2894,7 @@ function _renderSalaryInner(){
           '<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">總堂數</div><div style="font-size:22px;font-weight:700">'+_rvLiveSessions+' 堂</div>'+_sessionSplitNote(_rvMonthRecs)+'</div>'
           +'<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">計薪堂數</div><div style="font-size:22px;font-weight:700">'+(cr.paidSessions||0)+' 堂</div></div>'
           +'<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">1v2 堂數</div><div style="font-size:22px;font-weight:700">'+_rvLiveV2+' 堂</div></div>'
-          +'<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">當月業績</div><div style="font-size:22px;font-weight:700">'+fmtMoney(_rvLiveTotal)+'</div></div>';
+          +'<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">當月業績</div><div style="font-size:22px;font-weight:700">'+fmtMoney(_rvLiveTotal)+'</div>'+_revenueSplitNote(coachName,_rvDetails)+'</div>';
       }
     }
     var revListEl=document.getElementById('salary-revenue-list');
@@ -3043,7 +3052,7 @@ function _renderSalaryInner(){
     '<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">總堂數</div><div style="font-size:22px;font-weight:700">'+totalSessions+' 堂</div>'+_sessionSplitNote(monthRecs)+'</div>'
     +'<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">計薪堂數</div><div style="font-size:22px;font-weight:700">'+paidSessions+' 堂</div></div>'
     +'<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">1v2 堂數</div><div style="font-size:22px;font-weight:700">'+v2Sessions+' 堂</div></div>'
-    +'<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">當月業績</div><div style="font-size:22px;font-weight:700">'+fmtMoney(revenue)+'</div></div>';
+    +'<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">當月業績</div><div style="font-size:22px;font-weight:700">'+fmtMoney(revenue)+'</div>'+_revenueSplitNote(coachName,revenueDetails)+'</div>';
   document.getElementById('salary-total').textContent=fmtMoney(finalSalary);
 
   // Breakdown
