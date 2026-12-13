@@ -126,6 +126,7 @@
   .toast.error { background: #ef4444; box-shadow: 0 4px 20px rgba(239,68,68,.4); }
 </style>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-check-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 </head>
@@ -424,6 +425,7 @@
     messagingSenderId: "17890543331",
     appId: "1:17890543331:web:a714475fc7a584286a27d6"
   });
+firebase.auth();
   var db = firebase.database();
 
   var SCORE_FIELDS = [
@@ -526,5 +528,6 @@
   });
 
 </script>
+<script src="fmc-auth.js"></script>
 </body>
 </html>

@@ -53,15 +53,29 @@ async function aiParseExpense(text, apiKey) {
   return exp;
 }
 
+// 資料庫鎖定後，機器人用專屬帳號登入（密碼放在 wrangler secret：FB_BOT_PASSWORD）
+const FB_API_KEY = 'AIzaSyDucRW7PkE3yQUqq3k9a2qG3c47dMY9Dio';
+let botPassword = '';
+
+async function authQuery() {
+  if (!botPassword) return '';
+  const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FB_API_KEY}`, {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({email:'bot@fmc.local', password:botPassword, returnSecureToken:true})
+  });
+  if (!res.ok) throw new Error('Firebase login failed ' + res.status);
+  return `?auth=${(await res.json()).idToken}`;
+}
+
 async function fbWrite(path, data) {
-  const res = await fetch(`${FB}/${path}.json`, {
+  const res = await fetch(`${FB}/${path}.json${await authQuery()}`, {
     method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)
   });
   if (!res.ok) throw new Error('Firebase write failed ' + res.status);
 }
 
 async function fbGet(path) {
-  const res = await fetch(`${FB}/${path}.json`);
+  const res = await fetch(`${FB}/${path}.json${await authQuery()}`);
   if (!res.ok) throw new Error('Firebase read failed ' + res.status);
   return res.json();
 }
@@ -224,6 +238,7 @@ https://fmcfitness.17fit.com/donhu?tab=classes&view=agenda-view&service_provider
 
 export default {
   async fetch(request, env, ctx) {
+    botPassword = env.FB_BOT_PASSWORD || '';
     const url = new URL(request.url);
 
     // 管理員手動模式切換：/admin?key=KEY&userId=XXX&mode=on|off

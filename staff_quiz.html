@@ -149,6 +149,13 @@
   <p class="foot">打字時會先暫存在你的裝置上，關掉頁面再打開也不會不見。<br>全部寫完按「送出」，就會存到老闆的後台，謝謝！</p>
 </div>
 
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script>
+firebase.initializeApp({apiKey:"AIzaSyDucRW7PkE3yQUqq3k9a2qG3c47dMY9Dio",authDomain:"fmc-gym.firebaseapp.com",projectId:"fmc-gym"});
+function authQuery(){return firebase.auth().currentUser.getIdToken().then(function(t){return '?auth='+t;});}
+</script>
+<script src="fmc-auth.js"></script>
 <script>
 const DB = "https://fmc-gym-default-rtdb.asia-southeast1.firebasedatabase.app/staff_quiz";
 const QS = [
@@ -203,12 +210,12 @@ async function submitAll(){
   for(let attempt=1; attempt<=3 && !ok; attempt++){
     try{
       if(!id){
-        const r=await fetch(`${DB}.json`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+        const r=await fetch(`${DB}.json`+await authQuery(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
         if(!r.ok) throw new Error('HTTP '+r.status);
         id=(await r.json()).name;
         if(!id) throw new Error('no id');
       }
-      const back=await (await fetch(`${DB}/${id}.json`,{cache:'no-store'})).json();
+      const back=await (await fetch(`${DB}/${id}.json`+await authQuery(),{cache:'no-store'})).json();
       ok = !!back && back.name===name && back.submittedAt===body.submittedAt &&
         Object.keys(answers).every(k => ((back.answers||{})[k]||'') === (answers[k]||''));
       if(!ok) throw new Error('verify mismatch');

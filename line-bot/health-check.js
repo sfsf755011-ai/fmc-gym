@@ -20,7 +20,7 @@ const CHECKS = [
     name: 'Firebase 資料庫',
     url: 'https://fmc-gym-default-rtdb.asia-southeast1.firebasedatabase.app/data/coaches.json?shallow=true',
     method: 'GET',
-    expectStatus: 200,
+    expectStatus: 401, // 資料庫已鎖定，未登入應被拒絕
   },
   {
     name: '前台簽到 (GitHub Pages)',

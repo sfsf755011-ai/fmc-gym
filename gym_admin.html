@@ -1178,6 +1178,7 @@ tr:hover td{background:var(--bg2)}
 <div class="toast" id="toast"></div>
 
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-check-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script>
@@ -1196,6 +1197,7 @@ var firebaseConfig = {
   appId: "1:17890543331:web:a714475fc7a584286a27d6"
 };
 firebase.initializeApp(firebaseConfig);
+firebase.auth();
 var fbdb = firebase.database();
 var _adminPw = '1234';
 
@@ -5584,5 +5586,6 @@ function applyThreshold(){
   </div>
 </div>
 
+<script src="fmc-auth.js"></script>
 </body>
 </html>

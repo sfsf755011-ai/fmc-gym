@@ -1,0 +1,18 @@
+{
+  "rules": {
+    ".read": "auth != null && auth.token.email.matches(/^(shian|apple|sherry|jay|jenny|yoyo|dolly|elly)@fmc\\.local$/)",
+    ".write": "auth != null && auth.token.email.matches(/^(shian|apple|sherry|jay|jenny|yoyo|dolly|elly)@fmc\\.local$/)",
+    "data": {
+      "bookings": {
+        "$id": {
+          ".write": "!data.exists() && newData.exists()",
+          ".validate": "newData.hasChildren()"
+        }
+      }
+    },
+    "expenses": {
+      ".read": "auth != null && auth.token.email === 'bot@fmc.local'",
+      ".write": "auth != null && auth.token.email === 'bot@fmc.local'"
+    }
+  }
+}

@@ -512,6 +512,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'PingFang TC','Microsoft Jheng
 
 <!-- Firebase -->
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
 <!-- LIFF -->
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
@@ -533,6 +534,7 @@ var firebaseConfig = {
   appId: "1:17890543331:web:a714475fc7a584286a27d6"
 };
 firebase.initializeApp(firebaseConfig);
+firebase.auth();
 var fbdb = firebase.database();
 
 // ── STATE ──
@@ -1545,5 +1547,6 @@ document.querySelectorAll('.modal-overlay').forEach(function(el) {
   el.addEventListener('click', function(e) { if (e.target === el) el.classList.remove('open'); });
 });
 </script>
+<script src="fmc-auth.js"></script>
 </body>
 </html>
