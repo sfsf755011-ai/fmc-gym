@@ -2317,7 +2317,7 @@ function renderSalary2(){
     var _crRegular=(cr.totalSessions||0)-_crTrialCount;
     document.getElementById('salary2-total').textContent='NT$'+(cr.finalSalary||0).toLocaleString();
     document.getElementById('salary2-metrics').innerHTML=
-      '<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">簽到堂數</div><div style="font-size:22px;font-weight:700">'+_crRegular+' 堂</div><div style="font-size:10px;color:rgba(255,255,255,.45);margin-top:2px">含1v2</div></div>'
+      _sessionTotalCard(_coachMonthRecs(dispName,month))
       +'<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">體驗成交</div><div style="font-size:22px;font-weight:700">'+_crTrialCount+' 堂</div></div>'
       +'<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">1v2 堂數</div><div style="font-size:22px;font-weight:700">'+(cr.v2Sessions||0)+' 堂</div></div>'
       +'<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">當月業績</div><div style="font-size:22px;font-weight:700">NT$'+(cr.revenue||0).toLocaleString()+'</div></div>';
@@ -2384,7 +2384,7 @@ function renderSalary2(){
   var r=calcCoachSalary(coach,month,0,gbVal,trialCount);
   document.getElementById('salary2-total').textContent=fmtMoney(r.finalSalary);
   document.getElementById('salary2-metrics').innerHTML=
-    '<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">簽到堂數</div><div style="font-size:22px;font-weight:700">'+r.regularSessions+' 堂</div><div style="font-size:10px;color:rgba(255,255,255,.45);margin-top:2px">含1v2</div></div>'
+    _sessionTotalCard(_coachMonthRecs(dispName,month))
     +'<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">體驗成交</div><div style="font-size:22px;font-weight:700">'+r.trialCount+' 堂</div></div>'
     +'<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">1v2 堂數</div><div style="font-size:22px;font-weight:700">'+r.v2Sessions+' 堂</div></div>'
     +'<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">當月業績</div><div style="font-size:22px;font-weight:700">'+fmtMoney(r.revenue)+'</div></div>';
@@ -2768,6 +2768,25 @@ function _buildRevDetails(coachKey,coachDisplayName,monthStr,onlyCompany){
 }
 // ── End 皮拉提斯業績拆帳輔助 ──
 
+// 薪資單：總堂數拆成體驗成交／重訓／皮拉提斯（只顯示，不影響薪資計算）
+function _sessionSplitNote(recs){
+  var ids=['p-single','p1v1-10','pilates-addon-4'];
+  var trial=0,pilates=0;
+  recs.forEach(function(r){
+    if(r.isTrial)trial++;
+    else if(ids.indexOf(r.planId)!==-1||r.planType==='pilates'||r.sessionType==='pilates')pilates++;
+  });
+  return '<div style="font-size:11px;color:rgba(255,255,255,.75);margin-top:4px;line-height:1.7">'
+    +'體驗成交數：'+trial+'<br>重訓課程堂數：'+(recs.length-trial-pilates)+'<br>皮拉提斯堂數：'+pilates+'</div>';
+}
+function _sessionTotalCard(recs){
+  return '<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">總堂數</div><div style="font-size:22px;font-weight:700">'+recs.length+' 堂</div>'+_sessionSplitNote(recs)+'</div>';
+}
+function _coachMonthRecs(dispName,month){
+  var cn=(dispName||'').toLowerCase();
+  return records.filter(function(r){return r.date&&r.date.startsWith(month)&&(r.coach||'').toLowerCase()===cn;});
+}
+
 function renderSalary(){
   try{ _renderSalaryInner(); } catch(e){ console.error('[renderSalary ERROR]', e); }
 }
@@ -2863,7 +2882,7 @@ function _renderSalaryInner(){
       var _metricsEl=document.getElementById('salary-metrics');
       if(_metricsEl){
         _metricsEl.innerHTML=
-          '<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">總堂數</div><div style="font-size:22px;font-weight:700">'+_rvLiveSessions+' 堂</div></div>'
+          '<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">總堂數</div><div style="font-size:22px;font-weight:700">'+_rvLiveSessions+' 堂</div>'+_sessionSplitNote(_rvMonthRecs)+'</div>'
           +'<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">計薪堂數</div><div style="font-size:22px;font-weight:700">'+(cr.paidSessions||0)+' 堂</div></div>'
           +'<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">1v2 堂數</div><div style="font-size:22px;font-weight:700">'+_rvLiveV2+' 堂</div></div>'
           +'<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">當月業績</div><div style="font-size:22px;font-weight:700">'+fmtMoney(_rvLiveTotal)+'</div></div>';
@@ -3021,7 +3040,7 @@ function _renderSalaryInner(){
 
   // Metrics
   document.getElementById('salary-metrics').innerHTML=
-    '<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">總堂數</div><div style="font-size:22px;font-weight:700">'+totalSessions+' 堂</div></div>'
+    '<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">總堂數</div><div style="font-size:22px;font-weight:700">'+totalSessions+' 堂</div>'+_sessionSplitNote(monthRecs)+'</div>'
     +'<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">計薪堂數</div><div style="font-size:22px;font-weight:700">'+paidSessions+' 堂</div></div>'
     +'<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">1v2 堂數</div><div style="font-size:22px;font-weight:700">'+v2Sessions+' 堂</div></div>'
     +'<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">當月業績</div><div style="font-size:22px;font-weight:700">'+fmtMoney(revenue)+'</div></div>';
