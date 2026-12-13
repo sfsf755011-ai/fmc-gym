@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>情境題回答一覽</title>
+<link href="https://fonts.googleapis.com/css2?family=League+Spartan:wght@600;800&family=Noto+Sans+TC:wght@400;500;700;900&display=block" rel="stylesheet">
+<style>
+  :root { --ink:#1f2833; --dim:#5b6774; --line:#dfe4ea; --bg:#f3f5f7; --navy:#3f4c58; --blue:#4f6a8e; --cust:#eef1f4; --ok:#2f7d5b; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--ink); font-family:"Noto Sans TC",sans-serif; font-size:15px; line-height:1.7; }
+  .wrap { max-width:820px; margin:0 auto; padding:24px 16px 60px; }
+  header { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
+  h1 { font-size:24px; font-weight:900; }
+  .btn { background:var(--navy); color:#fff; border:0; border-radius:999px; padding:9px 18px; font:700 14px "Noto Sans TC"; cursor:pointer; }
+  .btn.ghost { background:transparent; color:var(--navy); border:1.5px solid var(--navy); }
+  .meta { color:var(--dim); font-size:13px; margin-bottom:14px; }
+  .person { background:#fff; border:1px solid var(--line); border-radius:16px; padding:18px; margin-bottom:18px; }
+  .person .top { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+  .person h2 { font-size:19px; font-weight:900; }
+  .badge { font-size:12.5px; font-weight:700; border-radius:999px; padding:3px 10px; }
+  .badge.sub { background:#e6f4ec; color:var(--ok); }
+  .badge.draft { background:#fdf3e6; color:#9a5b1a; }
+  .time { font-size:12.5px; color:var(--dim); }
+  .q { border-top:1px solid var(--line); padding:12px 0; }
+  .q .t { font-weight:900; font-size:14.5px; } .q .t span { color:var(--blue); font-family:"League Spartan",sans-serif; margin-right:6px; }
+  .bubble { border-radius:14px; padding:8px 12px; margin-top:6px; white-space:pre-wrap; font-size:14px; }
+  .cust { background:var(--cust); color:var(--dim); }
+  .ans { background:var(--navy); color:#f4f6f8; }
+  .ans.empty { background:#fff; color:#b3261e; border:1.5px dashed #e3b4b0; }
+  .empty-all, .error { text-align:center; padding:40px 10px; color:var(--dim); }
+  .error { color:#b3261e; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>情境題回答一覽</h1>
+    <button class="btn" onclick="load()">重新整理</button>
+  </header>
+  <div class="meta" id="meta">讀取中…</div>
+  <div id="list"></div>
+</div>
+<script>
+const DB = "https://fmc-gym-default-rtdb.asia-southeast1.firebasedatabase.app/staff_quiz.json";
+const QS = [
+  ["團課＋晚上時段","想問團課怎麼收費？我晚上下班才有空，大概 7 點後，你們現在有開課嗎？"],
+  ["只問價格，沒說想上什麼","請問多少錢？"],
+  ["產後媽媽","我生完小孩 6 個月，肚子跟骨盆感覺還沒恢復，想練體態。可以帶寶寶去嗎？該上哪種課比較好？"],
+  ["想減重、預算有限","我想減 20 公斤，但預算不多，教練課好像有點貴，可以分期嗎？還是上團課就好？"],
+  ["兩個人一起上","我跟男朋友想一起上重訓，一對二怎麼算？可以兩個人一起體驗嗎？"],
+  ["有醫療狀況","我有腰椎間盤突出，久坐會痛到腳麻，醫生說要加強核心。這樣適合上皮拉提斯還是重訓？"],
+  ["想自己去練","你們有月費嗎？可以自己去用器材練就好嗎？"],
+  ["時間不符合營業時間","我平日只有晚上 10 點以後有空，週末也要上班，這樣有辦法上課嗎？"],
+  ["體驗完，問購課優惠","我上週體驗過了，覺得不錯。廣告上寫新客購課現折 $1,999，是怎麼算？20 堂也可以折嗎？"],
+  ["比價","別家皮拉提斯體驗才 $399，你們 $1,399 怎麼差這麼多？"]
+];
+const esc = s => String(s??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = iso => iso ? new Date(iso).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}) : '';
+
+async function load(){
+  const list=document.getElementById('list'), meta=document.getElementById('meta');
+  meta.textContent='讀取中…';
+  try{
+    const r = await fetch(DB,{cache:'no-store'});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const data = await r.json() || {};
+    const people = Object.values(data).sort((a,b)=>(b.updatedAt||'').localeCompare(a.updatedAt||''));
+    meta.textContent = `共 ${people.length} 位作答・${people.filter(p=>p.submitted).length} 位已送出・更新於 ${fmt(new Date().toISOString())}`;
+    if(!people.length){ list.innerHTML='<div class="empty-all">還沒有人作答</div>'; return; }
+    list.innerHTML = people.map((p,pi)=>`
+      <div class="person">
+        <div class="top">
+          <h2>${esc(p.name)}</h2>
+          <div>${p.submitted?'<span class="badge sub">已送出</span>':'<span class="badge draft">作答中（尚未送出）</span>'}
+          <span class="time">最後更新 ${fmt(p.updatedAt)}</span></div>
+          <button class="btn ghost" onclick="copyOne(${pi})">複製這位的回答</button>
+        </div>
+        ${QS.map(([t,msg],i)=>{ const a=(p.answers||{})['q'+(i+1)]||''; return `
+          <div class="q"><div class="t"><span>Q${i+1}</span>${esc(t)}</div>
+          <div class="bubble cust">客人：${esc(msg)}</div>
+          <div class="bubble ans${a.trim()?'':' empty'}">${a.trim()?esc(a):'（未填）'}</div></div>`; }).join('')}
+      </div>`).join('');
+    window.__people = people;
+  }catch(e){
+    meta.textContent='';
+    list.innerHTML=`<div class="error">讀取失敗（${esc(e.message)}），請確認網路後按「重新整理」</div>`;
+  }
+}
+function copyOne(i){
+  const p=window.__people[i];
+  const text=`回覆者：${p.name}\n\n`+QS.map(([t,msg],k)=>`【第 ${k+1} 題】${t}\n客人：${msg}\n回覆：${((p.answers||{})['q'+(k+1)]||'').trim()||'（未填）'}`).join('\n\n');
+  navigator.clipboard.writeText(text).then(()=>alert('已複製'));
+}
+load();
+</script>
+</body>
+</html>

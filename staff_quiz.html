@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FMC 私訊回覆情境題</title>
+<link href="https://fonts.googleapis.com/css2?family=League+Spartan:wght@600;800&family=Noto+Sans+TC:wght@400;500;700;900&display=block" rel="stylesheet">
+<style>
+  :root { --ink:#1f2833; --dim:#5b6774; --line:#dfe4ea; --bg:#f3f5f7; --card:#fff; --navy:#3f4c58; --blue:#4f6a8e; --soft:#e8eef5; --cust:#eef1f4; --ok:#2f7d5b; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--ink); font-family:"Noto Sans TC",sans-serif; font-size:15px; line-height:1.7; }
+  .wrap { max-width:760px; margin:0 auto; padding:28px 18px 60px; }
+
+  .hero { background:linear-gradient(160deg,#8193a3,#3f4c58); color:#f1f4f7; border-radius:18px; padding:28px 26px; }
+  .hero .brand { font-family:"League Spartan",sans-serif; font-weight:800; letter-spacing:.2em; font-size:13px; opacity:.85; }
+  .hero h1 { font-weight:900; font-size:28px; margin:6px 0 10px; letter-spacing:.04em; }
+  .hero p { font-size:14px; opacity:.92; }
+  .steps { display:flex; gap:8px; margin-top:16px; flex-wrap:wrap; }
+  .steps span { background:rgba(255,255,255,.16); border-radius:999px; padding:4px 12px; font-size:13px; font-weight:700; }
+
+  h2 { font-size:19px; font-weight:900; margin:34px 0 12px; display:flex; align-items:center; gap:10px; }
+  h2 .tag { font-family:"League Spartan",sans-serif; font-size:12px; letter-spacing:.14em; background:var(--navy); color:#fff; border-radius:6px; padding:3px 8px; }
+
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; margin-bottom:14px; break-inside:avoid; }
+  .card .head { display:flex; justify-content:space-between; align-items:baseline; gap:10px; margin-bottom:10px; }
+  .card .no { font-family:"League Spartan",sans-serif; font-weight:800; color:var(--blue); font-size:14px; letter-spacing:.08em; }
+  .card .title { font-weight:900; font-size:16px; }
+  .card .src { font-size:12px; color:var(--dim); background:var(--bg); border-radius:999px; padding:2px 10px; white-space:nowrap; }
+  .card .note { font-size:12.5px; color:#9a5b1a; background:#fdf3e6; border-radius:8px; padding:4px 10px; margin:-2px 0 10px; display:inline-block; }
+
+  .chat { display:flex; flex-direction:column; gap:8px; }
+  .bubble { max-width:88%; border-radius:16px; padding:10px 14px; font-size:14.5px; white-space:pre-line; }
+  .cust { align-self:flex-start; background:var(--cust); border-bottom-left-radius:4px; }
+  .staff { align-self:flex-end; background:var(--navy); color:#f4f6f8; border-bottom-right-radius:4px; }
+  .who { font-size:11.5px; color:var(--dim); font-weight:700; }
+  .who.r { align-self:flex-end; }
+
+  .answer { margin-top:10px; border:2px dashed #c7d0da; border-radius:12px; min-height:120px; padding:10px 12px; color:#9aa5b1; font-size:13px; }
+  textarea.answer { width:100%; font:inherit; color:var(--ink); resize:vertical; background:#fbfcfd; }
+
+  .rules { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .rule { background:var(--soft); border-radius:12px; padding:12px 14px; break-inside:avoid; }
+  .rule b { display:block; font-size:13px; color:var(--blue); letter-spacing:.06em; margin-bottom:2px; }
+  .rule .price { font-family:"League Spartan",sans-serif; font-weight:800; font-size:20px; color:var(--ink); }
+  .rule small { display:block; color:var(--dim); font-size:12.5px; line-height:1.55; }
+
+  .foot { text-align:center; color:var(--dim); font-size:13px; margin-top:28px; }
+  .btn { display:block; margin:18px auto 0; background:var(--navy); color:#fff; border:0; border-radius:999px; padding:12px 26px; font:700 15px "Noto Sans TC"; cursor:pointer; }
+  .btn.ghost { background:transparent; color:var(--navy); border:1.5px solid var(--navy); font-size:13.5px; padding:9px 20px; }
+  .namebox label { display:block; font-size:14px; margin-bottom:8px; }
+  .namebox input { width:100%; font:inherit; font-size:16px; padding:10px 12px; border:1.5px solid #c7d0da; border-radius:10px; }
+  .status { position:sticky; top:8px; z-index:5; margin:0 0 14px; padding:8px 14px; border-radius:999px; font-size:13px; font-weight:700; text-align:center; background:#eef1f4; color:var(--dim); box-shadow:0 2px 8px rgba(0,0,0,.06); }
+  .status.ok { background:#e6f4ec; color:var(--ok); }
+  .status.saving { background:#eef3fb; color:var(--blue); }
+  .status.err { background:#fdecec; color:#b3261e; }
+  .done.err { color:#b3261e; }
+  .done { color:var(--ok); font-weight:700; text-align:center; margin-top:8px; min-height:1.5em; }
+
+  @media (max-width:560px){ .rules{grid-template-columns:1fr;} .hero h1{font-size:23px;} .bubble{max-width:94%;} }
+  @media print {
+    body { background:#fff; }
+    .wrap { padding:0 4px; max-width:none; }
+    .btn, .done { display:none; }
+    textarea.answer { border:2px dashed #c7d0da; min-height:110px; }
+    h2 { break-after:avoid; }
+  }
+  @page { size:A4; margin:14mm 12mm; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <section class="hero">
+    <div class="brand">FMC FITNESS · TAIPEI DONGHU</div>
+    <h1>私訊回覆情境題</h1>
+    <p>以下是客人從廣告私訊進來的 10 種情況。請照你平常回客人的方式寫下回覆，你的回法會整理成 AI 客服的回覆模板。</p>
+    <div class="steps"><span>① 先看範例</span><span>② 看價格規則</span><span>③ 回答 10 題</span><span>④ 傳回給老闆</span></div>
+  </section>
+
+  <h2><span class="tag">DEMO</span>老闆的回法範例</h2>
+
+  <div class="card">
+    <div class="head"><div><div class="no">範例 1</div><div class="title">48 歲運動新手，只有週六上午</div></div><span class="src">皮拉提斯廣告</span></div>
+    <div class="chat">
+      <div class="who">客人</div>
+      <div class="bubble cust">您好，我今年 48 歲，以前沒什麼運動習慣，想開始規律運動，主要是想維持健康、增加肌肉量，也改善姿勢。請問以我的狀況，比較推薦器械皮拉提斯還是重訓？另外我只有週六上午有空，費用大概怎麼算呢？</div>
+      <div class="who r">FMC</div>
+      <div class="bubble staff">您好～根據您的狀況，我們會優先推薦重訓課程喔！
+因為重訓課程包含身體組成檢測和部分關節的活動度檢測，這些檢測可以幫助您更了解現在身體的狀態，也可以透過對應的訓練，提前預防未來關節與肌肉可能發生的傷害。
+
+時間的部分沒問題，週六上午只要跟教練約好就可以！
+
+費用的部分：
+體驗課程 $999／一小時，包含上述的評估與對應的課程訓練
+後續方案分成 10 堂 $16,999／20 堂 $31,999，之後續課都還有額外優惠
+
+建議您可以先體驗課程看看，再來決定後續的課程沒關係喔！</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="head"><div><div class="no">範例 2</div><div class="title">客人只傳「體驗」</div></div><span class="src">團課廣告</span></div>
+    <div class="chat">
+      <div class="who">客人</div>
+      <div class="bubble cust">體驗</div>
+      <div class="who r">FMC</div>
+      <div class="bubble staff">您好～我們有團體課程／重訓體態調整課程／皮拉提斯課程，請問您想體驗哪一個呢？</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="head"><div><div class="no">範例 3</div><div class="title">70 歲、膝蓋不好、沒有運動經驗</div></div><span class="src">特殊族群廣告</span></div>
+    <div class="chat">
+      <div class="who">客人</div>
+      <div class="bubble cust">我今年 70 歲，膝蓋不太好，醫生叫我要多運動。我想練走路穩一點，沒有運動經驗，可以練嗎？大概要多少錢？</div>
+      <div class="who r">FMC</div>
+      <div class="bubble staff">可以喔，沒問題！我們也有專門的長青優惠方案～
+
+方便的話，可以跟我們詳細說說膝蓋的狀況：
+1. 醫生是否有提到關節退化第幾期？
+2. 您在什麼情況或做什麼動作時會痛？
+
+透過評估與重訓，可以慢慢訓練您的肌肉跟關節穩定，讓身體用正確的方式去活動。
+
+單堂體驗 $999，您可以先來完整體驗一堂課程，後續再決定是否上正課喔！</div>
+    </div>
+  </div>
+
+  <h2><span class="tag">RULES</span>目前確認的價格與規則</h2>
+  <div class="rules">
+    <div class="rule"><b>重訓教練課</b><span class="price">體驗 $999</span><small>一小時，含身體組成＋關節活動度檢測<br>後續只報：10 堂 $16,999／20 堂 $31,999<br>續課有額外優惠</small></div>
+    <div class="rule"><b>長青方案（63 歲以上）</b><span class="price">單堂 $1,450</span><small>先關心身體狀況，再介紹優惠</small></div>
+    <div class="rule"><b>器械皮拉提斯</b><span class="price">體驗 $1,399</span><small>只有一對一（一對二會大幅降低效果）<br>後續價格由專業人員回覆</small></div>
+    <div class="rule"><b>團體課程</b><span class="price">1 點 $120</span><small>一堂 4–5 點，6 人小團班<br>新戶單堂 $400（限量）：官方 LINE 選單 → 線上約課系統購買</small></div>
+    <div class="rule" style="grid-column:1/-1"><b>預算有限的客人</b><small style="font-size:13.5px;color:var(--ink)">建議先用體驗價上一堂完整課程，體驗後再和教練討論排課、分期與現場優惠，再做決定就好。</small></div>
+  </div>
+
+  <h2><span class="tag">Q 1–10</span>請寫下你會怎麼回</h2>
+  <div class="card namebox">
+    <label for="who"><b>你的名字</b>（先填名字，回答才會存到雲端）</label>
+    <input id="who" placeholder="例如：副店長 小明" autocomplete="name">
+  </div>
+  <div class="status" id="status">尚未填名字</div>
+  <div id="qs"></div>
+
+  <button class="btn" id="submitBtn" onclick="submitAll()">送出給老闆</button>
+  <div class="done" id="done"></div>
+  <button class="btn ghost" onclick="copyAll()">備用：複製全部回覆（貼到 LINE）</button>
+  <p class="foot">打字時會自動存到雲端，關掉頁面再打開也不會不見。<br>全部寫完按「送出給老闆」就完成了，謝謝！</p>
+</div>
+
+<script>
+const DB = "https://fmc-gym-default-rtdb.asia-southeast1.firebasedatabase.app/staff_quiz";
+const QS = [
+  ["團課＋晚上時段","團課廣告","想問團課怎麼收費？我晚上下班才有空，大概 7 點後，你們現在有開課嗎？","一店整修停課到 12/15"],
+  ["只問價格，沒說想上什麼","任一廣告","請問多少錢？"],
+  ["產後媽媽","特殊族群廣告","我生完小孩 6 個月，肚子跟骨盆感覺還沒恢復，想練體態。可以帶寶寶去嗎？該上哪種課比較好？"],
+  ["想減重、預算有限","私人教練廣告","我想減 20 公斤，但預算不多，教練課好像有點貴，可以分期嗎？還是上團課就好？"],
+  ["兩個人一起上","私人教練廣告","我跟男朋友想一起上重訓，一對二怎麼算？可以兩個人一起體驗嗎？"],
+  ["有醫療狀況","特殊族群廣告","我有腰椎間盤突出，久坐會痛到腳麻，醫生說要加強核心。這樣適合上皮拉提斯還是重訓？"],
+  ["想自己去練","任一廣告","你們有月費嗎？可以自己去用器材練就好嗎？"],
+  ["時間不符合營業時間","任一廣告","我平日只有晚上 10 點以後有空，週末也要上班，這樣有辦法上課嗎？"],
+  ["體驗完，問購課優惠","皮拉提斯廣告","我上週體驗過了，覺得不錯。廣告上寫新客購課現折 $1,999，是怎麼算？20 堂也可以折嗎？"],
+  ["比價","皮拉提斯廣告","別家皮拉提斯體驗才 $399，你們 $1,399 怎麼差這麼多？"]
+];
+const $ = id => document.getElementById(id);
+const store = { get(k){ try{return localStorage.getItem(k);}catch(e){return null;} }, set(k,v){ try{localStorage.setItem(k,v);}catch(e){} } };
+
+// Firebase key 不能有 . # $ [ ] /
+const keyOf = name => name.trim().replace(/[.#$\[\]\/\s]+/g,'_').slice(0,60);
+
+const box = $('qs');
+QS.forEach(([t,src,msg,note],i)=>{
+  const n=i+1, el=document.createElement('div'); el.className='card';
+  el.innerHTML=`<div class="head"><div><div class="no">第 ${n} 題</div><div class="title">${t}</div></div><span class="src">${src}</span></div>
+  ${note?`<div class="note">⚠ ${note}</div>`:''}
+  <div class="chat"><div class="who">客人</div><div class="bubble cust">${msg}</div></div>
+  <textarea class="answer" id="a${n}" placeholder="你的回覆…"></textarea>`;
+  box.appendChild(el);
+  const ta = el.querySelector('textarea');
+  ta.value = store.get('fmc_q'+n) || '';
+  ta.addEventListener('input', ()=>{ store.set('fmc_q'+n, ta.value); scheduleSave(); });
+});
+$('who').value = store.get('fmc_who') || '';
+$('who').addEventListener('input', ()=>{ store.set('fmc_who', $('who').value); scheduleSave(); });
+
+function collect(){
+  const answers = {};
+  QS.forEach((q,i)=>{ answers['q'+(i+1)] = $('a'+(i+1)).value; });
+  return answers;
+}
+function setStatus(cls, text){ const s=$('status'); s.className='status '+cls; s.textContent=text; }
+const hhmm = () => new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'});
+
+let timer=null, saving=false, again=false;
+function scheduleSave(){
+  if(!$('who').value.trim()){ setStatus('err','請先在上面填你的名字，回答才會存到雲端'); return; }
+  setStatus('saving','正在儲存…');
+  clearTimeout(timer); timer=setTimeout(()=>save(false), 900);
+}
+
+// 寫入後再讀回來比對，確定雲端真的存到了
+async function save(submitted){
+  const name=$('who').value.trim(); if(!name) return false;
+  if(saving){ again=true; return false; }
+  saving=true;
+  const body = { name, answers: collect(), updatedAt: new Date().toISOString(), submitted: !!submitted };
+  if(submitted) body.submittedAt = body.updatedAt;
+  const url = `${DB}/${encodeURIComponent(keyOf(name))}.json`;
+  let ok=false;
+  for(let attempt=1; attempt<=3 && !ok; attempt++){
+    try{
+      const r = await fetch(url,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      const back = await (await fetch(url,{cache:'no-store'})).json();
+      // Firebase 會把欄位重新排序、也可能省略空字串，所以逐題比對
+      ok = !!back && back.updatedAt===body.updatedAt && back.name===body.name &&
+        Object.keys(body.answers).every(k => ((back.answers||{})[k]||'') === (body.answers[k]||''));
+      if(!ok) throw new Error('verify mismatch');
+    }catch(e){ console.warn('save failed', attempt, e); await new Promise(r=>setTimeout(r, 800*attempt)); }
+  }
+  saving=false;
+  if(ok) setStatus('ok', (submitted?'已送出 ✓ ':'已儲存到雲端 ✓ ')+hhmm());
+  else setStatus('err','儲存失敗，請檢查網路，或用最下面的「複製全部回覆」貼到 LINE');
+  if(again){ again=false; save(false); }
+  return ok;
+}
+
+async function submitAll(){
+  const d=$('done'); d.className='done';
+  if(!$('who').value.trim()){ d.className='done err'; d.textContent='請先在上面填你的名字'; $('who').focus(); return; }
+  const empty = QS.map((q,i)=>i+1).filter(n=>!$('a'+n).value.trim());
+  if(empty.length && !confirm(`第 ${empty.join('、')} 題還沒寫，確定要先送出嗎？`)) return;
+  clearTimeout(timer);
+  $('submitBtn').disabled=true; d.textContent='送出中…';
+  while(saving) await new Promise(r=>setTimeout(r,200));
+  const ok = await save(true);
+  $('submitBtn').disabled=false;
+  if(ok){ d.textContent='已送出，老闆那邊看得到了！之後還想修改，直接改內容會自動更新。'; }
+  else { d.className='done err'; d.textContent='送出失敗。請按下面的「複製全部回覆」，貼到 LINE 傳給老闆。'; }
+}
+
+function copyAll(){
+  const text = `回覆者：${$('who').value.trim()||'（未填）'}\n\n` + QS.map(([t,,msg],i)=>`【第 ${i+1} 題】${t}\n客人：${msg}\n回覆：${$('a'+(i+1)).value.trim()||'（未填）'}`).join('\n\n');
+  const d=$('done'); const ok=()=>{ d.className='done'; d.textContent='已複製，貼到 LINE 傳給老闆就可以了！'; };
+  if(navigator.clipboard) navigator.clipboard.writeText(text).then(ok,()=>fallback(text)); else fallback(text);
+  function fallback(s){ const ta=document.createElement('textarea'); ta.value=s; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); ok(); }
+}
+
+if($('who').value.trim()) setStatus('', '已載入這台裝置上次的內容');
+</script>
+</body>
+</html>
