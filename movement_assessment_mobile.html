@@ -1,3 +1,4 @@
+<meta charset="utf-8">
 <title>動作評估</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
@@ -301,6 +302,16 @@ body{
 #sc-overlay img{max-width:100%;max-height:70vh;border-radius:10px}
 #sc-overlay button{color:#fff;background:none;border:1.5px solid rgba(255,255,255,.4);
   border-radius:10px;padding:10px 28px;font-size:14px;cursor:pointer}
+.sel-off{display:none!important}
+.sel-tools{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.sel-mini{height:34px;padding:0 14px;border:1.5px solid var(--sl300);border-radius:var(--rs);background:var(--white);color:var(--sl700);font-size:13px;font-weight:600}
+.sel-mini:active{background:var(--sl100)}
+.sel-count{margin-left:auto;font-size:12px;color:var(--sl500);font-weight:600}
+.sel-group{margin:14px 0 4px;font-size:12px;font-weight:700;color:var(--sl500);letter-spacing:.04em}
+.sel-row{display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 4px;border-bottom:1px solid var(--sl100);cursor:pointer}
+.sel-row input{width:22px;height:22px;flex-shrink:0;accent-color:var(--sl800)}
+.sel-name{flex:1;font-size:15px;font-weight:600;color:var(--sl800)}
+.sel-ref{font-size:12px;color:var(--sl400);white-space:nowrap}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
@@ -315,11 +326,13 @@ body{
       <div class="prog-pill active" onclick="goPage(0)" id="pp0"></div>
       <div class="prog-pill" onclick="goPage(1)" id="pp1"></div>
       <div class="prog-pill" onclick="goPage(2)" id="pp2"></div>
+      <div class="prog-pill" onclick="goPage(3)" id="pp3"></div>
     </div>
     <div class="prog-labels">
-      <span class="prog-label active" id="pl0">SOP</span>
-      <span class="prog-label" id="pl1">GPT</span>
-      <span class="prog-label" id="pl2">總結</span>
+      <span class="prog-label active" id="pl0">項目</span>
+      <span class="prog-label" id="pl1">SOP</span>
+      <span class="prog-label" id="pl2">GPT</span>
+      <span class="prog-label" id="pl3">總結</span>
     </div>
   </div>
 </div>
@@ -327,10 +340,38 @@ body{
 <!-- PAGES (SOP 全測 / GPT 接地 / 總結) -->
 <div class="pages-container">
 
-<!-- PAGE 0: SOP – 全部測試 -->
+<!-- PAGE 0: 選擇要測試的項目 -->
 <div class="page active" id="page-0">
+  <div class="sum-card">
+    <div class="sum-hd">你要測試哪幾項？</div>
+    <div class="sum-body">
+      <div class="sel-tools">
+        <button type="button" class="sel-mini" onclick="selAll(true)">全選</button>
+        <button type="button" class="sel-mini" onclick="selAll(false)">全不選</button>
+        <span class="sel-count" id="sel-count"></span>
+      </div>
+      <div class="sel-group">偏側化主要依據　軸心旋轉</div>
+      <label class="sel-row"><input type="checkbox" data-item="cervical-rot" checked onchange="onSelChange()"><span class="sel-name">CV. Rota　頸旋轉</span><span class="sel-ref">&gt;30°</span></label>
+      <label class="sel-row"><input type="checkbox" data-item="pelvis-rot" checked onchange="onSelChange()"><span class="sel-name">PV. Rota　骨盆旋轉</span><span class="sel-ref">&gt;70°</span></label>
+      <label class="sel-row"><input type="checkbox" data-item="shoulder-abd" checked onchange="onSelChange()"><span class="sel-name">SH. Abd　肩外展</span><span class="sel-ref">&gt;45°</span></label>
+      <div class="sel-group">矢狀面代償 ★ ／ 輔助判斷 ▲</div>
+      <label class="sel-row"><input type="checkbox" data-item="shoulder-er" checked onchange="onSelChange()"><span class="sel-name">▲ SH. ER　肩外旋</span><span class="sel-ref">&gt;70°</span></label>
+      <label class="sel-row"><input type="checkbox" data-item="shoulder-ir" checked onchange="onSelChange()"><span class="sel-name">★ SH. IR　肩內旋</span><span class="sel-ref">&gt;70°</span></label>
+      <label class="sel-row"><input type="checkbox" data-item="slr" checked onchange="onSelChange()"><span class="sel-name">★ SLR　直腿抬高</span><span class="sel-ref">&gt;70°</span></label>
+      <label class="sel-row"><input type="checkbox" data-item="hip-ext" checked onchange="onSelChange()"><span class="sel-name">★ HP. Exten　髖伸</span><span class="sel-ref">−5~0°</span></label>
+      <label class="sel-row"><input type="checkbox" data-item="hip-er" checked onchange="onSelChange()"><span class="sel-name">★ HP. ER　髖外旋</span><span class="sel-ref">&gt;45°</span></label>
+      <label class="sel-row"><input type="checkbox" data-item="hip-ir" checked onchange="onSelChange()"><span class="sel-name">★ HP. IR　髖內旋</span><span class="sel-ref">&gt;40°</span></label>
+      <div class="sel-group">其他</div>
+      <label class="sel-row"><input type="checkbox" data-item="grounding" checked onchange="onSelChange()"><span class="sel-name">接地功能　Grounding</span><span class="sel-ref">神經偏好</span></label>
+      <label class="sel-row"><input type="checkbox" data-item="ghope" checked onchange="onSelChange()"><span class="sel-name">GHOPE 分數評估</span><span class="sel-ref">1–7 分</span></label>
+    </div>
+  </div>
+</div>
 
-  <div class="sec-label">偏側化主要依據　軸心旋轉</div>
+<!-- PAGE 1: SOP – 所選測試 -->
+<div class="page" id="page-1">
+
+  <div class="sec-label" data-items="cervical-rot,pelvis-rot,shoulder-abd">偏側化主要依據　軸心旋轉</div>
 
   <div class="test-card is-key" data-test="cervical-rot">
     <div class="card-hd">CV. Rota　頸旋轉<span class="ref">&gt;30°</span></div>
@@ -398,7 +439,7 @@ body{
     </div>
   </div>
 
-  <div class="sec-label">矢狀面代償 ★ ／ 輔助判斷 ▲</div>
+  <div class="sec-label" data-items="shoulder-er,shoulder-ir,slr,hip-ext,hip-er,hip-ir">矢狀面代償 ★ ／ 輔助判斷 ▲</div>
 
   <div class="test-card is-sub" data-test="shoulder-er">
     <div class="card-hd">▲ SH. ER　肩外旋<span class="ref">&gt;70°</span></div>
@@ -535,9 +576,9 @@ body{
 </div>
 
 <!-- PAGE 1: GPT – 接地功能 -->
-<div class="page" id="page-1">
+<div class="page" id="page-2">
 
-  <div class="g-card">
+  <div class="g-card" data-sel="grounding">
     <div class="g-head">
       <span class="g-head-title">接地功能　Grounding</span>
       <span class="g-chip">神經偏好</span>
@@ -625,7 +666,7 @@ body{
 </div>
 
 <!-- PAGE 2: 總結 -->
-<div class="page" id="page-2">
+<div class="page" id="page-3">
 
   <div class="sum-card">
     <div class="sum-hd">各項判讀總覽</div>
@@ -681,7 +722,7 @@ body{
     </div>
   </div>
 
-  <div class="sum-card">
+  <div class="sum-card" data-sel="ghope">
     <div class="sum-hd">GHOPE 分數評估</div>
     <div class="sum-body">
       <div class="ghope-score-row">
@@ -725,12 +766,12 @@ body{
 
 <!-- BOTTOM NAV -->
 <div class="bottom-nav">
-  <button class="nav-btn" id="btn-prev" onclick="goPage(curPage-1)" disabled>
+  <button class="nav-btn" id="btn-prev" onclick="stepPage(-1)" disabled>
     <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M9 2L4 7l5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
     上一頁
   </button>
-  <span class="nav-page-num" id="nav-num">1 / 3</span>
-  <button class="nav-btn primary" id="btn-next" onclick="goPage(curPage+1)">
+  <span class="nav-page-num" id="nav-num">1 / 4</span>
+  <button class="nav-btn primary" id="btn-next" onclick="stepPage(1)">
     下一頁
     <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M5 2l5 5-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </button>
@@ -762,7 +803,42 @@ const TEST_NAMES={
   'hip-er':'髖外旋','hip-ir':'髖內旋'
 };
 const STORAGE_KEY='fmc-assess-v1';
+const ALL_ITEMS=['cervical-rot','pelvis-rot','shoulder-abd','shoulder-er','shoulder-ir','slr','hip-ext','hip-er','hip-ir','grounding','ghope'];
+let SEL=new Set(ALL_ITEMS);
 let curPage=0;
+
+// ── 項目選擇 ──
+function applySelection(){
+  ALL_ITEMS.forEach(function(id){
+    var on=SEL.has(id);
+    document.querySelectorAll('[data-test="'+id+'"],[data-sel="'+id+'"]').forEach(function(el){el.classList.toggle('sel-off',!on);});
+  });
+  document.querySelectorAll('.sec-label[data-items]').forEach(function(lb){
+    var any=lb.dataset.items.split(',').some(function(id){return SEL.has(id);});
+    lb.classList.toggle('sel-off',!any);
+  });
+  var c=document.getElementById('sel-count');
+  if(c)c.textContent='已選 '+SEL.size+' / '+ALL_ITEMS.length+' 項';
+  refreshResultsGrid();
+  updateNav();
+}
+function onSelChange(){
+  SEL=new Set();
+  document.querySelectorAll('input[data-item]').forEach(function(cb){if(cb.checked)SEL.add(cb.dataset.item);});
+  applySelection();save();
+}
+function selAll(on){
+  document.querySelectorAll('input[data-item]').forEach(function(cb){cb.checked=on;});
+  onSelChange();
+}
+function syncSelChecks(){
+  document.querySelectorAll('input[data-item]').forEach(function(cb){cb.checked=SEL.has(cb.dataset.item);});
+}
+function pageVisible(i){
+  if(i===1)return ALL_ITEMS.slice(0,9).some(function(id){return SEL.has(id);});
+  if(i===2)return SEL.has('grounding');
+  return true;
+}
 
 // ── Badge ──
 function getLat(id,L,R){if(L===R)return'N';return TESTS[id].leftLat(L,R)?'L':'R';}
@@ -812,6 +888,7 @@ function refreshResultsGrid(){
   const grid=document.getElementById('results-grid');if(!grid)return;
   let html='';
   Object.keys(TESTS).forEach(function(id){
+    if(!SEL.has(id))return;
     const preBadge=document.getElementById('pre-'+id);
     const postBadge=document.getElementById('post-'+id);
     const preText=preBadge?preBadge.textContent:'–';
@@ -839,7 +916,7 @@ function refreshResultsGrid(){
   var objRPost=parseFloat((document.getElementById('obj-R-post')||{}).value||'');
   var hasGPre=!isNaN(objLPre)&&!isNaN(objRPre);
   var hasGPost=!isNaN(objLPost)&&!isNaN(objRPost);
-  if(hasGPre||hasGPost){
+  if(SEL.has('grounding')&&(hasGPre||hasGPost)){
     var gPreCls=hasGPre?(objLPre>objRPre?'bL':objRPre>objLPre?'bR':'bN'):'';
     var gPostCls=hasGPost?(objLPost>objRPost?'bL':objRPost>objLPost?'bR':'bN'):'';
     var gPreText=hasGPre?('左'+objLPre+' / 右'+objRPre):'–';
@@ -904,8 +981,22 @@ function toggleDesc(btn){
 }
 
 // ── Page nav ──
+function updateNav(){
+  var vis=[0,1,2,3].filter(pageVisible);
+  for(var i=0;i<4;i++){
+    var show=pageVisible(i)?'':'none';
+    document.getElementById('pp'+i).style.display=show;
+    document.getElementById('pl'+i).style.display=show;
+    var pp=document.getElementById('pp'+i);
+    pp.classList.toggle('done',i<curPage);
+  }
+  var pos=vis.indexOf(curPage);
+  document.getElementById('btn-prev').disabled=(pos<=0);
+  document.getElementById('btn-next').style.display=(pos>=vis.length-1)?'none':'';
+  document.getElementById('nav-num').textContent=(pos+1)+' / '+vis.length;
+}
 function goPage(n){
-  if(n<0||n>2)return;
+  if(n<0||n>3||!pageVisible(n))return;
   document.getElementById('page-'+curPage).classList.remove('active');
   document.getElementById('pp'+curPage).classList.remove('active');
   document.getElementById('pl'+curPage).classList.remove('active');
@@ -913,19 +1004,14 @@ function goPage(n){
   document.getElementById('page-'+curPage).classList.add('active');
   document.getElementById('pp'+curPage).classList.add('active');
   document.getElementById('pl'+curPage).classList.add('active');
-  // mark done pills
-  for(var i=0;i<3;i++){
-    var pp=document.getElementById('pp'+i);
-    pp.classList.remove('done');
-    if(i<curPage)pp.classList.add('done');
-  }
-  document.getElementById('btn-prev').disabled=(curPage===0);
-  document.getElementById('btn-next').disabled=(curPage===2);
-  if(curPage===2)document.getElementById('btn-next').style.display='none';
-  else document.getElementById('btn-next').style.display='';
-  document.getElementById('nav-num').textContent=(curPage+1)+' / 3';
+  updateNav();
   window.scrollTo(0,0);
-  if(curPage===2)refreshResultsGrid();
+  if(curPage===3)refreshResultsGrid();
+}
+function stepPage(d){
+  var n=curPage+d;
+  while(n>=0&&n<=3&&!pageVisible(n))n+=d;
+  if(n>=0&&n<=3)goPage(n);
 }
 
 // ── localStorage save/restore ──
@@ -950,6 +1036,7 @@ function save(){
       openDescs.push(card.dataset.test);
     });
     data._openDescs=openDescs.join(',');
+    data._sel=Array.from(SEL).join(',');
     localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
   }catch(e){}
 }
@@ -972,6 +1059,7 @@ function restore(){
       if(el&&data[id]){el.value=data[id];styleSelect(el);}
     });
     atAutoJudge();
+    if(data._sel!==undefined){SEL=new Set(data._sel.split(',').filter(function(x){return ALL_ITEMS.indexOf(x)!==-1;}));syncSelChecks();}
     // desc open state
     if(data._openDescs){
       data._openDescs.split(',').forEach(function(testId){
@@ -1005,6 +1093,7 @@ function resetAssessment(){
     card.classList.remove('show-desc');
   });
   document.getElementById('combined-box').style.display='none';
+  SEL=new Set(ALL_ITEMS);syncSelChecks();applySelection();
   calcNeuro();
   refreshResultsGrid();
   goPage(0);
@@ -1061,8 +1150,7 @@ function takeScreenshot(){
       '<div style="font-size:14px;color:#1e293b;line-height:1.75;white-space:pre-wrap;margin-top:6px">'+notes+'</div>'+
       '</div>':'');
 
-  var slides=[slide1,slide2];
-  var cur=0;
+  slide2.style.marginTop='18px';
 
   // ── 覆蓋層 ──
   var overlay=document.createElement('div');
@@ -1071,6 +1159,7 @@ function takeScreenshot(){
   var content=document.createElement('div');
   content.style.cssText='flex:1;overflow-y:auto;padding:16px 14px;-webkit-overflow-scrolling:touch;';
   content.appendChild(slide1);
+  content.appendChild(slide2);
 
   var nav=document.createElement('div');
   nav.style.cssText='flex-shrink:0;display:flex;align-items:center;gap:10px;padding:10px 16px;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));background:#fff;border-top:1px solid #e2e8f0;';
@@ -1085,23 +1174,7 @@ function takeScreenshot(){
     setTimeout(setHeaderHeight,150);
   };
 
-  var indicator=document.createElement('span');
-  indicator.textContent='1 / 2';
-  indicator.style.cssText='font-size:12px;color:#94a3b8;font-weight:600;white-space:nowrap;min-width:36px;text-align:center;';
-
-  var nextBtn=document.createElement('button');
-  nextBtn.textContent='下一張 →';
-  nextBtn.style.cssText='flex:1;height:44px;border:none;border-radius:9px;background:#1e293b;color:#fff;font-size:14px;font-weight:600;cursor:pointer;';
-  nextBtn.onclick=function(){
-    cur=1-cur;
-    content.innerHTML='';
-    content.appendChild(slides[cur]);
-    indicator.textContent=(cur+1)+' / 2';
-    nextBtn.textContent=cur===0?'下一張 →':'← 上一張';
-    content.scrollTop=0;
-  };
-
-  nav.appendChild(closeBtn);nav.appendChild(indicator);nav.appendChild(nextBtn);
+  nav.appendChild(closeBtn);
   overlay.appendChild(content);overlay.appendChild(nav);
   document.body.appendChild(overlay);
 
@@ -1119,6 +1192,7 @@ function setHeaderHeight(){
 // ── Init ──
 window.addEventListener('load',function(){
   restore();
+  applySelection();
   setHeaderHeight();
   window.addEventListener('resize',setHeaderHeight);
   // measure for correct --hh
