@@ -883,6 +883,7 @@ tr:hover td{background:var(--bg2)}
             </select>
             <input type="month" id="salary-month" onchange="loadSalarySettings(this.value)"
               style="font-size:14px;padding:7px 10px;border-radius:8px;border:1px solid var(--border2);background:var(--bg2);color:var(--text)">
+            <button onclick="exportPayslipExcel('salary')" style="padding:7px 14px;border-radius:8px;background:var(--bg2);color:var(--text);border:1px solid var(--border2);font-size:13px;cursor:pointer">📊 輸出 Excel</button>
             <button onclick="exitSalary()" style="padding:7px 14px;border-radius:8px;background:var(--bg2);color:var(--text2);border:1px solid var(--border2);font-size:13px;cursor:pointer">登出</button>
           </div>
         </div>
@@ -1052,6 +1053,7 @@ tr:hover td{background:var(--bg2)}
             </select>
             <input type="month" id="salary2-month" onchange="loadSalary2Settings(this.value)"
               style="font-size:14px;padding:7px 10px;border-radius:8px;border:1px solid var(--border2);background:var(--bg2);color:var(--text)">
+            <button onclick="exportPayslipExcel('salary2')" style="padding:7px 14px;border-radius:8px;background:var(--bg2);color:var(--text);border:1px solid var(--border2);font-size:13px;cursor:pointer">📊 輸出 Excel</button>
             <button onclick="exitSalary2()" style="padding:7px 14px;border-radius:8px;background:var(--bg2);color:var(--text2);border:1px solid var(--border2);font-size:13px;cursor:pointer">登出</button>
           </div>
         </div>
@@ -2308,7 +2310,7 @@ function renderSalary2(){
     var _crRegular=(cr.totalSessions||0)-_crTrialCount;
     document.getElementById('salary2-total').textContent='NT$'+(cr.finalSalary||0).toLocaleString();
     document.getElementById('salary2-metrics').innerHTML=
-      _sessionTotalCard(_coachMonthRecs(dispName,month))
+      _sessionTotalCard(dispName,month)
       +'<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">體驗成交</div><div style="font-size:22px;font-weight:700">'+_crTrialCount+' 堂</div></div>'
       +'<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">1v2 堂數</div><div style="font-size:22px;font-weight:700">'+(cr.v2Sessions||0)+' 堂</div></div>'
       +'<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">當月業績</div><div style="font-size:22px;font-weight:700">NT$'+(cr.revenue||0).toLocaleString()+'</div></div>';
@@ -2375,7 +2377,7 @@ function renderSalary2(){
   var r=calcCoachSalary(coach,month,0,gbVal,trialCount);
   document.getElementById('salary2-total').textContent=fmtMoney(r.finalSalary);
   document.getElementById('salary2-metrics').innerHTML=
-    _sessionTotalCard(_coachMonthRecs(dispName,month))
+    _sessionTotalCard(dispName,month)
     +'<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">體驗成交</div><div style="font-size:22px;font-weight:700">'+r.trialCount+' 堂</div></div>'
     +'<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">1v2 堂數</div><div style="font-size:22px;font-weight:700">'+r.v2Sessions+' 堂</div></div>'
     +'<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">當月業績</div><div style="font-size:22px;font-weight:700">'+fmtMoney(r.revenue)+'</div></div>';
@@ -2761,7 +2763,7 @@ function _buildRevDetails(coachKey,coachDisplayName,monthStr,onlyCompany){
 // ── End 皮拉提斯業績拆帳輔助 ──
 
 // 薪資單：總堂數拆成體驗成交／重訓／皮拉提斯（只顯示，不影響薪資計算）
-function _sessionSplitNote(recs){
+function _sessionSplitNote(recs,deals){
   var ids=['p-single','p1v1-10','pilates-addon-4'];
   var trial=0,pilates=0;
   recs.forEach(function(r){
@@ -2769,10 +2771,11 @@ function _sessionSplitNote(recs){
     else if(ids.indexOf(r.planId)!==-1||r.planType==='pilates'||r.sessionType==='pilates')pilates++;
   });
   return '<div style="font-size:11px;color:rgba(255,255,255,.75);margin-top:4px;line-height:1.7">'
-    +'體驗成交數：'+trial+'<br>重訓課程堂數：'+(recs.length-trial-pilates)+'<br>皮拉提斯堂數：'+pilates+'</div>';
+    +'體驗成交數：'+deals+'<br>重訓課程堂數：'+(recs.length-trial-pilates)+'<br>皮拉提斯堂數：'+pilates+'</div>';
 }
-function _sessionTotalCard(recs){
-  return '<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">總堂數</div><div style="font-size:22px;font-weight:700">'+recs.length+' 堂</div>'+_sessionSplitNote(recs)+'</div>';
+function _sessionTotalCard(dispName,month){
+  var recs=_coachMonthRecs(dispName,month);
+  return '<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">總堂數</div><div style="font-size:22px;font-weight:700">'+recs.length+' 堂</div>'+_sessionSplitNote(recs,autoTrialCount(dispName,month))+'</div>';
 }
 // Apple 薪資單：當月業績拆成體驗成交／重訓／皮拉提斯（只顯示，不影響薪資計算）
 function _revenueSplitNote(coachKey,details){
@@ -2785,6 +2788,79 @@ function _revenueSplitNote(coachKey,details){
 function _coachMonthRecs(dispName,month){
   var cn=(dispName||'').toLowerCase();
   return records.filter(function(r){return r.date&&r.date.startsWith(month)&&(r.coach||'').toLowerCase()===cn;});
+}
+
+// ── 個人薪資單輸出 Excel：直接讀畫面上已算好的內容，不重新計算 ──
+var _xlsxLoading=null;
+function _loadXLSX(){
+  if(window.XLSX)return Promise.resolve();
+  if(!_xlsxLoading)_xlsxLoading=new Promise(function(ok,fail){
+    var sc=document.createElement('script');
+    sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    sc.integrity='sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA==';
+    sc.crossOrigin='anonymous';
+    sc.onload=ok;
+    sc.onerror=function(){_xlsxLoading=null;sc.remove();fail();};
+    document.head.appendChild(sc);
+  });
+  return _xlsxLoading;
+}
+// "NT$25,200"／"-NT$500" 轉成數字，其他文字原樣保留
+function _xlsxCell(t){
+  t=(t||'').trim();
+  var m=t.match(/^(-?)\s*NT\$\s*(-?[\d,]+(?:\.\d+)?)$/);
+  return m?Number(m[2].replace(/,/g,''))*(m[1]?-1:1):t;
+}
+function _payslipRows(prefix){
+  var el=function(id){return document.getElementById(prefix+'-'+id);};
+  var month=el('month').value;
+  var rows=[['FMC 薪資明細'],['教練',el('coach-label').textContent.trim()],['月份',month],[]];
+  rows.push(['當月摘要']);
+  Array.prototype.forEach.call(el('metrics').children,function(card){
+    // 卡片結構：標題、數值、（選填）以 <br> 分行的小字
+    var parts=[];
+    Array.prototype.forEach.call(card.children,function(node,i){
+      if(i<2){parts.push(node.textContent.trim());return;}
+      node.innerHTML.split(/<br\s*\/?>/i).forEach(function(h){
+        var t=h.replace(/<[^>]*>/g,'').trim();
+        if(t)parts.push(t);
+      });
+    });
+    if(!parts.length)return;
+    rows.push([parts[0],_xlsxCell(parts[1])]);
+    parts.slice(2).forEach(function(line){
+      var kv=line.split('：');
+      rows.push(['　'+kv[0],kv.length>1?(isNaN(Number(kv[1]))?_xlsxCell(kv[1]):Number(kv[1])):'']);
+    });
+  });
+  rows.push([],['薪資明細','金額']);
+  Array.prototype.forEach.call(el('breakdown').children,function(line){
+    var sp=line.querySelectorAll('span');
+    if(sp.length>=2)rows.push([sp[0].textContent,_xlsxCell(sp[sp.length-1].textContent)]);
+  });
+  rows.push(['本月應付薪資',_xlsxCell(el('total').textContent)],[],['本月已付款業績明細']);
+  var list=el('revenue-list'), table=list.querySelector('table');
+  if(!table){rows.push([list.textContent.trim()]);return rows;}
+  Array.prototype.forEach.call(table.rows,function(tr){
+    rows.push(Array.prototype.map.call(tr.cells,function(td){return _xlsxCell(td.textContent);}));
+  });
+  var sum=list.lastElementChild&&list.lastElementChild.querySelectorAll('span');
+  if(sum&&sum.length>=2)rows.push([sum[0].textContent,_xlsxCell(sum[sum.length-1].textContent)]);
+  return rows;
+}
+function exportPayslipExcel(prefix){
+  var total=document.getElementById(prefix+'-total').textContent.trim();
+  if(!document.getElementById(prefix+'-month').value||total==='—'){toast('請先選擇月份');return;}
+  _loadXLSX().then(function(){
+    var rows=_payslipRows(prefix);
+    var ws=XLSX.utils.aoa_to_sheet(rows);
+    ws['!cols']=[{wch:40},{wch:16},{wch:16},{wch:16},{wch:16},{wch:16}];
+    Object.keys(ws).forEach(function(k){if(k[0]!=='!'&&ws[k].t==='n'&&Math.abs(ws[k].v)>=1000)ws[k].z='#,##0';});
+    var wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,ws,'薪資明細');
+    XLSX.writeFile(wb,rows[2][1]+'_'+rows[1][1]+'_薪資明細.xlsx');
+    toast('✓ Excel 已下載');
+  }).catch(function(e){console.error('[exportPayslipExcel]',e);toast('Excel 輸出失敗，請檢查網路後再試');});
 }
 
 function renderSalary(){
@@ -2882,7 +2958,7 @@ function _renderSalaryInner(){
       var _metricsEl=document.getElementById('salary-metrics');
       if(_metricsEl){
         _metricsEl.innerHTML=
-          '<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">總堂數</div><div style="font-size:22px;font-weight:700">'+_rvLiveSessions+' 堂</div>'+_sessionSplitNote(_rvMonthRecs)+'</div>'
+          '<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">總堂數</div><div style="font-size:22px;font-weight:700">'+_rvLiveSessions+' 堂</div>'+_sessionSplitNote(_rvMonthRecs,autoTrialCount(_rvCoachDisp,month))+'</div>'
           +'<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">計薪堂數</div><div style="font-size:22px;font-weight:700">'+(cr.paidSessions||0)+' 堂</div></div>'
           +'<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">1v2 堂數</div><div style="font-size:22px;font-weight:700">'+_rvLiveV2+' 堂</div></div>'
           +'<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">當月業績</div><div style="font-size:22px;font-weight:700">'+fmtMoney(_rvLiveTotal)+'</div>'+_revenueSplitNote(coachName,_rvDetails)+'</div>';
@@ -3040,7 +3116,7 @@ function _renderSalaryInner(){
 
   // Metrics
   document.getElementById('salary-metrics').innerHTML=
-    '<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">總堂數</div><div style="font-size:22px;font-weight:700">'+totalSessions+' 堂</div>'+_sessionSplitNote(monthRecs)+'</div>'
+    '<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">總堂數</div><div style="font-size:22px;font-weight:700">'+totalSessions+' 堂</div>'+_sessionSplitNote(monthRecs,trialFromSettings)+'</div>'
     +'<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">計薪堂數</div><div style="font-size:22px;font-weight:700">'+paidSessions+' 堂</div></div>'
     +'<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">1v2 堂數</div><div style="font-size:22px;font-weight:700">'+v2Sessions+' 堂</div></div>'
     +'<div style="background:rgba(255,255,255,.12);border-radius:10px;padding:12px"><div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px">當月業績</div><div style="font-size:22px;font-weight:700">'+fmtMoney(revenue)+'</div>'+_revenueSplitNote(coachName,revenueDetails)+'</div>';
@@ -5270,11 +5346,37 @@ function toggleTrialStatus(idx,status){
           renderTrialCheckins();
         });
       });
+    } else if(status!=='converted'&&wasConverted){
+      // 取消成交：扣掉成交時寫入的簽到紀錄
+      fbdb.ref('data/records').once('value',function(snap){
+        var arr=snap.val()||[];
+        if(!Array.isArray(arr))arr=Object.values(arr);
+        var res=_removeTrialRecords(arr,r);
+        if(!res.removed){toast('✓ 已更新體驗狀態');renderTrialCheckins();return;}
+        fbdb.ref('data/records').set(res.kept,function(e2){
+          if(e2){toast('體驗狀態已更新，但扣除堂數失敗，請重試');}
+          else{records=res.kept;toast('✓ 已取消成交，扣除 '+res.removed+' 堂');}
+          renderTrialCheckins();
+        });
+      });
     } else {
       toast('✓ 已更新體驗狀態');
       renderTrialCheckins();
     }
   });
+}
+// 移除該學員＋教練的體驗簽到紀錄；同名同教練的其他「仍成交」體驗各保留一筆
+function _removeTrialRecords(arr,r){
+  var mine=function(x){return x&&x.isTrial&&x.student===r.name&&x.coach===r.coach;};
+  var keep=[];
+  trialCheckins.forEach(function(t){
+    if(t===r||!t.converted||t.name!==r.name||t.coach!==r.coach)return;
+    var d=t.convertedDate||t.date;
+    var hit=arr.find(function(x){return mine(x)&&x.date===d&&keep.indexOf(x)===-1;});
+    if(hit)keep.push(hit);
+  });
+  var kept=arr.filter(function(x){return !mine(x)||keep.indexOf(x)!==-1;});
+  return {kept:kept,removed:arr.length-kept.length};
 }
 
 var ASMNT_LABELS = {
