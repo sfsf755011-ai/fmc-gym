@@ -65,9 +65,11 @@
   }
 
   function money(n) { return '$' + Number(n || 0).toLocaleString(); }
-  // 補助金額 = 申請金額 × 比例，四捨五入到元
-  function subsidy(amount, percent) { return Math.round(Number(amount || 0) * percent / 100); }
-  function validPercent(p) { return Number.isInteger(p) && p >= 1 && p <= 100; }
+  var MAX_PERCENT = 20, MAX_SUBSIDY = 6000;
+  // 補助金額 = 申請金額 × 比例，四捨五入到元，單次研習最多 MAX_SUBSIDY
+  function rawSubsidy(amount, percent) { return Math.round(Number(amount || 0) * percent / 100); }
+  function subsidy(amount, percent) { return Math.min(MAX_SUBSIDY, rawSubsidy(amount, percent)); }
+  function validPercent(p) { return Number.isInteger(p) && p >= 1 && p <= MAX_PERCENT; }
 
   function percentPicker(a) {
     var box = el('div', 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:12px;font-size:13px');
@@ -76,18 +78,19 @@
     input.type = 'number';
     input.inputMode = 'numeric';
     input.min = 1;
-    input.max = 100;
+    input.max = MAX_PERCENT;
     input.value = a.subsidyPercent || '';
     var result = el('b');
     function preview() {
       var p = Number(input.value);
-      result.textContent = validPercent(p) ? '補助 ' + money(subsidy(a.amount, p)) : '請填 1～100';
+      result.textContent = !validPercent(p) ? '請填 1～' + MAX_PERCENT
+        : '補助 ' + money(subsidy(a.amount, p)) + (rawSubsidy(a.amount, p) > MAX_SUBSIDY ? '（已達單次上限）' : '');
     }
     input.oninput = preview;
     box.appendChild(el('span', '', '補助比例'));
     box.appendChild(input);
     box.appendChild(el('span', '', '%'));
-    [30, 50, 80, 100].forEach(function (p) {
+    [10, 15, 20].forEach(function (p) {
       var b = el('button', 'padding:4px 10px', p + '%');
       b.type = 'button';
       b.className = 'btn';
@@ -100,7 +103,7 @@
   }
 
   function review(id, status, a, percent) {
-    if (status === 'approved' && !validPercent(percent)) return alert('請先填補助比例（1～100 的整數）');
+    if (status === 'approved' && !validPercent(percent)) return alert('請先填補助比例（1～' + MAX_PERCENT + ' 的整數）');
     var note = prompt(status === 'approved'
       ? '核准補助 ' + money(subsidy(a.amount, percent)) + '（' + percent + '%）\n備註（可留空）'
       : '未通過原因（申請人看得到）', '');
