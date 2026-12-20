@@ -279,7 +279,8 @@ firebase.auth();
       top.appendChild(badge);
       var sub = document.createElement('div');
       sub.className = 'mine-sub';
-      sub.textContent = a.date + '・' + a.teacher + '・申請 $' + Number(a.amount || 0).toLocaleString() + (a.reviewNote ? '\n主管備註：' + a.reviewNote : '');
+      sub.textContent = a.date + '・' + a.teacher + '・申請 $' + Number(a.amount || 0).toLocaleString() + (a.status === 'approved' && a.subsidyPercent ? '\n核准 $' + Number(a.approvedAmount).toLocaleString() + '（' + a.subsidyPercent + '%）' : '') +
+        (a.reviewNote ? '\n主管備註：' + a.reviewNote : '');
       box.appendChild(top);
       box.appendChild(sub);
       $('mine').appendChild(box);

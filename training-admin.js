@@ -1,8 +1,25 @@
-// 後台「進修補助」分頁。申請資料在 training/applications，附件在 training/files（點開才下載）。
+// 後台「進修補助」分頁（只有管理員看得到）。申請資料在 training/applications，附件在 training/files（點開才下載）。
 (function () {
   var STATUS = { pending: ['待審核', 'amber'], approved: ['已核准', 'green'], rejected: ['未通過', 'red'] };
   var TYPES = ['image/jpeg', 'application/pdf'];
   var urls = [];
+  var ADMIN = 'shian@fmc.local';
+  var COACHES = ['shian', 'apple', 'sherry', 'jay', 'jenny', 'yoyo', 'dolly', 'elly'];
+
+  function isAdmin() {
+    var user = firebase.auth().currentUser;
+    return !!user && user.email === ADMIN;
+  }
+  // 這只是畫面限制，資料庫規則仍允許所有教練讀寫
+  firebase.auth().onAuthStateChanged(function () {
+    document.getElementById('training-nav').style.display = isAdmin() ? '' : 'none';
+  });
+  var coachSelect = document.getElementById('training-coach');
+  COACHES.forEach(function (id) {
+    var o = el('option', '', id + ' 教練');
+    o.value = id;
+    coachSelect.appendChild(o);
+  });
 
   function el(tag, css, text) {
     var e = document.createElement(tag);
@@ -47,12 +64,52 @@
     });
   }
 
-  function review(id, status) {
-    var note = prompt(status === 'approved' ? '核准備註（可留空）' : '未通過原因（申請人看得到）', '');
+  function money(n) { return '$' + Number(n || 0).toLocaleString(); }
+  // 補助金額 = 申請金額 × 比例，四捨五入到元
+  function subsidy(amount, percent) { return Math.round(Number(amount || 0) * percent / 100); }
+  function validPercent(p) { return Number.isInteger(p) && p >= 1 && p <= 100; }
+
+  function percentPicker(a) {
+    var box = el('div', 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:12px;font-size:13px');
+    var input = el('input', 'width:80px;margin:0');
+    input.className = 'form-input';
+    input.type = 'number';
+    input.inputMode = 'numeric';
+    input.min = 1;
+    input.max = 100;
+    input.value = a.subsidyPercent || '';
+    var result = el('b');
+    function preview() {
+      var p = Number(input.value);
+      result.textContent = validPercent(p) ? '補助 ' + money(subsidy(a.amount, p)) : '請填 1～100';
+    }
+    input.oninput = preview;
+    box.appendChild(el('span', '', '補助比例'));
+    box.appendChild(input);
+    box.appendChild(el('span', '', '%'));
+    [30, 50, 80, 100].forEach(function (p) {
+      var b = el('button', 'padding:4px 10px', p + '%');
+      b.type = 'button';
+      b.className = 'btn';
+      b.onclick = function () { input.value = p; preview(); };
+      box.appendChild(b);
+    });
+    box.appendChild(result);
+    preview();
+    return { box: box, input: input };
+  }
+
+  function review(id, status, a, percent) {
+    if (status === 'approved' && !validPercent(percent)) return alert('請先填補助比例（1～100 的整數）');
+    var note = prompt(status === 'approved'
+      ? '核准補助 ' + money(subsidy(a.amount, percent)) + '（' + percent + '%）\n備註（可留空）'
+      : '未通過原因（申請人看得到）', '');
     if (note === null) return;
     var user = firebase.auth().currentUser;
     fbdb.ref('training/applications/' + id).update({
       status: status,
+      subsidyPercent: status === 'approved' ? percent : null,
+      approvedAmount: status === 'approved' ? subsidy(a.amount, percent) : null,
       reviewNote: note.trim(),
       reviewedBy: user.email.split('@')[0],
       reviewedAt: firebase.database.ServerValue.TIMESTAMP
@@ -60,6 +117,51 @@
       toast(status === 'approved' ? '已核准' : '已標記未通過');
       window.loadTraining();
     }).catch(function (e) { alert('儲存失敗：' + e.message); });
+  }
+
+  function remove(id, a) {
+    if (!confirm('確定刪除 ' + a.coach + ' 教練的「' + a.title + '」？\n申請和附件會永久刪除，無法復原。')) return;
+    var update = {};
+    update['applications/' + id] = null;
+    update['files/' + id] = null;
+    fbdb.ref('training').update(update).then(function () {
+      toast('已刪除');
+      window.loadTraining();
+    }).catch(function (e) { alert('刪除失敗：' + e.message); });
+  }
+
+  // 每位教練的申請筆數與金額
+  function summary(rows, coach) {
+    var box = document.getElementById('training-summary');
+    box.textContent = '';
+    var names = coach ? [coach] : COACHES.filter(function (c) {
+      return rows.some(function (a) { return a.coach === c; });
+    });
+    if (!names.length) return;
+    var table = el('table', 'width:100%;border-collapse:collapse;font-size:13px');
+    function line(cells, bold) {
+      var tr = el('tr', 'border-bottom:1px solid var(--border)' + (bold ? ';font-weight:700' : ''));
+      cells.forEach(function (t, i) {
+        tr.appendChild(el('td', 'padding:7px 4px;text-align:' + (i ? 'right' : 'left'), t));
+      });
+      table.appendChild(tr);
+    }
+    function total(list, key) {
+      return money(list.reduce(function (n, a) { return n + Number(a[key] || 0); }, 0));
+    }
+    function stats(label, list, bold) {
+      var by = function (s) { return list.filter(function (a) { return a.status === s; }); };
+      line([label, list.length + ' 筆', total(list, 'amount'), total(by('approved'), 'approvedAmount'), total(by('pending'), 'amount')], bold);
+    }
+    line(['教練', '筆數', '申請總額', '已核准', '待審核'], true);
+    names.forEach(function (c) {
+      stats(c, rows.filter(function (a) { return a.coach === c; }));
+    });
+    if (names.length > 1) stats('合計', rows, true);
+    var card = el('div', 'overflow-x:auto');
+    card.className = 'card';
+    card.appendChild(table);
+    box.appendChild(card);
   }
 
   function card(id, a) {
@@ -77,6 +179,13 @@
       c.appendChild(el('div', 'font-size:12px;color:var(--text2);margin-top:8px',
         '審核人：' + a.reviewedBy + (a.reviewNote ? '・備註：' + a.reviewNote : '')));
     }
+    if (a.status === 'approved') {
+      c.appendChild(el('div', 'font-size:15px;font-weight:700;color:var(--green);margin-top:8px', a.subsidyPercent
+        ? '核准 ' + money(a.approvedAmount) + '（申請 ' + money(a.amount) + ' 的 ' + a.subsidyPercent + '%）'
+        : '尚未設定補助比例'));
+    }
+    var picker = percentPicker(a);
+    c.appendChild(picker.box);
     var box = el('div');
     var see = el('button', '', '📎 查看附件（' + (a.fileNames || []).length + '）');
     see.className = 'btn';
@@ -84,18 +193,24 @@
     var row = el('div', 'display:flex;gap:8px;flex-wrap:wrap;margin-top:12px');
     row.appendChild(see);
     [['approved', '✅ 核准'], ['rejected', '✖ 未通過']].forEach(function (x) {
-      if (a.status === x[0]) return;
-      var b = el('button', '', x[1]);
+      if (a.status === x[0] && x[0] === 'rejected') return;
+      var b = el('button', '', a.status === x[0] ? '💾 更新比例' : x[1]);
       b.className = 'btn';
-      b.onclick = function () { review(id, x[0]); };
+      b.onclick = function () { review(id, x[0], a, Number(picker.input.value)); };
       row.appendChild(b);
     });
+    var del = el('button', 'margin-left:auto', '🗑️ 刪除');
+    del.className = 'btn btn-danger';
+    del.onclick = function () { remove(id, a); };
+    row.appendChild(del);
     c.appendChild(row);
     c.appendChild(box);
     return c;
   }
 
   window.loadTraining = function () {
+    if (!isAdmin()) return;
+    var coach = document.getElementById('training-coach').value;
     var list = document.getElementById('training-list');
     var cnt = document.getElementById('training-count');
     var filter = document.getElementById('training-filter').value;
@@ -104,9 +219,11 @@
       urls.forEach(URL.revokeObjectURL);
       urls = [];
       var all = Object.entries(snap.val() || {}).sort(function (a, b) { return b[1].createdAt - a[1].createdAt; });
-      var shown = all.filter(function (e) { return !filter || e[1].status === filter; });
-      var pending = all.filter(function (e) { return e[1].status === 'pending'; }).length;
-      cnt.textContent = '共 ' + all.length + ' 筆，待審核 ' + pending + ' 筆';
+      var mine = all.filter(function (e) { return !coach || e[1].coach === coach; });
+      summary(mine.map(function (e) { return e[1]; }), coach);
+      var shown = mine.filter(function (e) { return !filter || e[1].status === filter; });
+      var pending = mine.filter(function (e) { return e[1].status === 'pending'; }).length;
+      cnt.textContent = '共 ' + mine.length + ' 筆，待審核 ' + pending + ' 筆';
       list.textContent = shown.length ? '' : '沒有符合的申請';
       shown.forEach(function (e) { list.appendChild(card(e[0], e[1])); });
     }).catch(function (e) {
