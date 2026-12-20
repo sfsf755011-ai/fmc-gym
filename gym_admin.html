@@ -189,6 +189,7 @@ tr:hover td{background:var(--bg2)}
     <div class="nav-item" onclick="goPage('salary',this)"><span class="ni-icon">💰</span> 薪資計算</div>
     <div class="nav-item" onclick="goPage('salary2',this)"><span class="ni-icon">💼</span> 二店薪資</div>
     <div class="nav-item" onclick="goPage('bookings',this)"><span class="ni-icon">📋</span> 預約管理</div>
+    <div class="nav-item" onclick="goPage('meeting',this);loadMeetingFrame()"><span class="ni-icon">🗣️</span> 開會分享</div>
     <div class="nav-item" id="training-nav" style="display:none" onclick="goPage('training',this)"><span class="ni-icon">🎓</span> 進修補助</div>
     <div class="sb-footer">
       <a class="client-link" href="index.html" target="_blank">→ 開啟簽到頁面</a>
@@ -1135,6 +1136,12 @@ tr:hover td{background:var(--bg2)}
       <div id="bookings-list"></div>
     </div>
 
+    <div id="page-meeting" class="page">
+      <div class="pg-title">開會分享</div>
+      <div class="pg-sub">分享主題與學生個案・<a href="fmc_meeting.html" target="_blank" style="color:var(--blue)">另開視窗 →</a></div>
+      <iframe id="meeting-frame" title="開會分享" allow="fullscreen" style="display:block;width:100%;height:calc(100vh - 150px);min-height:480px;border:1px solid var(--border);border-radius:12px;background:var(--bg)"></iframe>
+    </div>
+
     <div id="page-training" class="page">
       <div class="pg-title">進修補助</div>
       <div class="pg-sub">員工年度進修補助申請・<a href="training_subsidy.html" target="_blank" style="color:var(--blue)">開啟申請表 →</a></div>
@@ -1563,6 +1570,11 @@ function closeMobileMenu(){
   if(sb)sb.classList.remove('open');
 }
 function jsq(s){ return "'" + String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'") + "'"; }
+// 第一次點開才載入開會分享頁
+function loadMeetingFrame(){
+  var f=document.getElementById('meeting-frame');
+  if(!f.getAttribute('src'))f.src='fmc_meeting.html';
+}
 function jumpToEditStudent(stuName, coachName){
   // Navigate to students page
   document.querySelectorAll('.page').forEach(pg=>pg.classList.remove('active'));
