@@ -156,7 +156,7 @@
       var by = function (s) { return list.filter(function (a) { return a.status === s; }); };
       line([label, list.length + ' 筆', total(list, 'amount'), total(by('approved'), 'approvedAmount'), total(by('pending'), 'amount')], bold);
     }
-    line(['教練', '筆數', '申請總額', '已核准', '待審核'], true);
+    line(['教練', '筆數', '研習總額', '已核准', '待審核'], true);
     names.forEach(function (c) {
       stats(c, rows.filter(function (a) { return a.coach === c; }));
     });
@@ -176,7 +176,7 @@
     top.appendChild(el('span', 'white-space:nowrap;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;background:var(--' + s[1] + '-bg);color:var(--' + s[1] + '-text)', s[0]));
     c.appendChild(top);
     c.appendChild(el('div', 'font-size:13px;color:var(--text2);margin-top:6px',
-      a.coach + ' 教練・研習 ' + a.date + '・講師 ' + a.teacher + '・申請金額 $' + Number(a.amount || 0).toLocaleString() + '・送出 ' + new Date(a.createdAt).toLocaleDateString('zh-TW')));
+      a.coach + ' 教練・研習 ' + a.date + '・講師 ' + a.teacher + '・研習金額 $' + Number(a.amount || 0).toLocaleString() + '・送出 ' + new Date(a.createdAt).toLocaleDateString('zh-TW')));
     c.appendChild(el('div', 'font-size:13px;line-height:1.7;margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere', a.note));
     if (a.reviewedBy) {
       c.appendChild(el('div', 'font-size:12px;color:var(--text2);margin-top:8px',
@@ -184,7 +184,7 @@
     }
     if (a.status === 'approved') {
       c.appendChild(el('div', 'font-size:15px;font-weight:700;color:var(--green);margin-top:8px', a.subsidyPercent
-        ? '核准 ' + money(a.approvedAmount) + '（申請 ' + money(a.amount) + ' 的 ' + a.subsidyPercent + '%）'
+        ? '核准 ' + money(a.approvedAmount) + '（研習金額 ' + money(a.amount) + ' 的 ' + a.subsidyPercent + '%）'
         : '尚未設定補助比例'));
     }
     var picker = percentPicker(a);

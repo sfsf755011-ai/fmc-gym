@@ -91,10 +91,10 @@ input:focus,textarea:focus{outline:2px solid var(--slate-700);outline-offset:-1p
     <div class="section">
       <div class="agenda-header">
         <div class="agenda-num">2</div>
-        <div><div class="agenda-title">主題敘述或你的收穫</div><div class="agenda-sub">至少 100 字（空格與換行不計）</div></div>
+        <div><div class="agenda-title">主題敘述或你的收穫</div><div class="agenda-sub">至少 200 字（空格與換行不計）</div></div>
       </div>
       <textarea id="f-note" maxlength="3000" placeholder="這次研習的主題是什麼？你學到什麼、打算怎麼用在教學上？"></textarea>
-      <div class="counter" id="counter">0 / 100 字</div>
+      <div class="counter" id="counter">0 / 200 字</div>
     </div>
 
     <div class="section">
@@ -138,7 +138,7 @@ firebase.auth();
 <script src="fmc-auth.js"></script>
 <script>
 (function () {
-  var MIN = 100, MAX_BYTES = 5 * 1024 * 1024, MAX_TOTAL = 15 * 1024 * 1024;
+  var MIN = 200, MAX_BYTES = 5 * 1024 * 1024, MAX_TOTAL = 15 * 1024 * 1024;
   var db = firebase.database();
   var $ = function (id) { return document.getElementById(id); };
   var reading = 0, me = null;
