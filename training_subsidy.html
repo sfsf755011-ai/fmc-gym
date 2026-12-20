@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FMC — 員工年度進修補助申請表</title>
+<style>
+:root{
+  --bg:#f1f5f9;--white:#fff;
+  --slate-50:#f8fafc;--slate-100:#f1f5f9;--slate-200:#e2e8f0;--slate-300:#cbd5e1;
+  --slate-400:#94a3b8;--slate-500:#64748b;--slate-600:#475569;--slate-700:#334155;
+  --slate-800:#1e293b;--slate-900:#0f172a;
+  --green:#16a34a;--green-light:#f0fdf4;--green-mid:#bbf7d0;
+  --red:#dc2626;--red-light:#fef2f2;
+  --blue:#2563eb;--blue-light:#eff6ff;
+  --amber:#d97706;--amber-light:#fffbeb;
+  --radius:16px;--radius-sm:10px;
+  --shadow:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.05);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{font-family:-apple-system,BlinkMacSystemFont,'PingFang TC','Microsoft JhengHei',sans-serif;background:var(--bg);color:var(--slate-900);font-size:15px;min-height:100vh}
+.header{background:var(--slate-800);padding:24px 20px 22px}
+.tags{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.tag{font-size:11px;font-weight:600;padding:3px 10px;border-radius:99px;background:rgba(255,255,255,.12);color:rgba(255,255,255,.75);letter-spacing:.04em}
+.header h1{font-size:24px;font-weight:800;color:#fff;margin-bottom:4px}
+.header p{font-size:13px;color:rgba(255,255,255,.55)}
+.container{max-width:700px;margin:0 auto;padding:20px 16px 80px}
+.section{background:var(--white);border:1px solid var(--slate-200);border-radius:var(--radius);padding:22px 20px;margin-bottom:16px;box-shadow:var(--shadow)}
+.agenda-header{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.agenda-num{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:var(--slate-800);color:#fff;font-size:13px;font-weight:700;flex-shrink:0}
+.agenda-title{font-size:16px;font-weight:800;color:var(--slate-800)}
+.agenda-sub{font-size:13px;color:var(--slate-500);margin-top:2px}
+label{display:block;font-size:12px;font-weight:700;color:var(--slate-500);margin:12px 0 5px}
+input[type=text],input[type=date],input[type=number],textarea{width:100%;padding:11px 13px;font-size:16px;font-family:inherit;color:var(--slate-900);background:var(--slate-50);border:1px solid var(--slate-200);border-radius:var(--radius-sm);-webkit-appearance:none;min-height:45px}
+textarea{min-height:180px;line-height:1.7;resize:vertical}
+input:focus,textarea:focus{outline:2px solid var(--slate-700);outline-offset:-1px;background:var(--white)}
+.counter{font-size:12px;font-weight:700;color:var(--amber);text-align:right;margin-top:5px}
+.counter.ok{color:var(--green)}
+.drop{display:block;margin:0;text-align:center;padding:20px;border:1.5px dashed var(--slate-300);border-radius:var(--radius-sm);background:var(--slate-50);cursor:pointer;font-size:13px;color:var(--slate-600)}
+.file-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding:9px 13px;border:1px solid var(--slate-200);border-radius:var(--radius-sm);font-size:13px;color:var(--slate-700)}
+.file-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-row button{border:0;background:none;color:var(--red);font-size:13px;cursor:pointer;flex-shrink:0}
+.submit{width:100%;padding:15px;font-size:16px;font-weight:800;border:0;border-radius:var(--radius-sm);background:var(--slate-800);color:#fff;cursor:pointer}
+.submit:disabled{opacity:.5}
+.alert{display:none;border-radius:var(--radius-sm);padding:13px 15px;margin-bottom:12px;font-size:13px;line-height:1.7}
+.alert.err{display:block;background:var(--red-light);border:1px solid #fca5a5;color:var(--red)}
+.alert.ok{display:block;background:var(--green-light);border:1px solid var(--green-mid);color:var(--green)}
+.alert.busy{display:block;background:var(--blue-light);border:1px solid #bfdbfe;color:var(--blue)}
+.mine{border:1px solid var(--slate-200);background:var(--slate-50);border-radius:var(--radius-sm);padding:12px 14px;margin-bottom:8px}
+.mine-top{display:flex;justify-content:space-between;gap:8px;font-weight:700;font-size:14px}
+.mine-sub{font-size:12px;color:var(--slate-500);margin-top:4px;line-height:1.6;white-space:pre-wrap}
+.badge{padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;white-space:nowrap;align-self:flex-start;background:var(--amber-light);color:var(--amber)}
+.badge.approved{background:var(--green-light);color:var(--green)}
+.badge.rejected{background:var(--red-light);color:var(--red)}
+.footer{text-align:center;padding:24px;font-size:11px;color:var(--slate-400);letter-spacing:.05em}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="tags">
+    <span class="tag">年度進修</span>
+    <span class="tag" id="year-tag"></span>
+    <span class="tag">APPLICATION FORM</span>
+  </div>
+  <h1>員工年度進修補助申請表</h1>
+  <p>Function Movement Connect — 申請人：<b id="who">—</b></p>
+</div>
+
+<div class="container">
+  <form id="form" novalidate>
+    <div class="section">
+      <div class="agenda-header">
+        <div class="agenda-num">1</div>
+        <div><div class="agenda-title">研習資料</div><div class="agenda-sub">所有欄位皆為必填</div></div>
+      </div>
+      <label for="f-title">研習名稱</label>
+      <input type="text" id="f-title" maxlength="100">
+      <label for="f-date">研習日期</label>
+      <input type="date" id="f-date">
+      <label for="f-teacher">講師姓名</label>
+      <input type="text" id="f-teacher" maxlength="50">
+      <label for="f-amount">申請金額（元）</label>
+      <input type="number" id="f-amount" inputmode="numeric" min="1" step="1">
+    </div>
+
+    <div class="section">
+      <div class="agenda-header">
+        <div class="agenda-num">2</div>
+        <div><div class="agenda-title">主題敘述或你的收穫</div><div class="agenda-sub">至少 100 字（空格與換行不計）</div></div>
+      </div>
+      <textarea id="f-note" maxlength="3000" placeholder="這次研習的主題是什麼？你學到什麼、打算怎麼用在教學上？"></textarea>
+      <div class="counter" id="counter">0 / 100 字</div>
+    </div>
+
+    <div class="section">
+      <div class="agenda-header">
+        <div class="agenda-num">3</div>
+        <div><div class="agenda-title">上傳檔案</div><div class="agenda-sub">研習證明或發票，最多 3 個</div></div>
+      </div>
+      <label class="drop" for="f-files">📎 點此選擇照片或 PDF<br><small>照片會自動壓縮；PDF 每個上限 5 MB</small></label>
+      <input type="file" id="f-files" accept="image/*,application/pdf" multiple hidden>
+      <div id="file-list"></div>
+    </div>
+
+    <div class="alert" id="msg" role="status"></div>
+    <button type="submit" class="submit" id="submit">送出申請</button>
+  </form>
+
+  <div class="section" style="margin-top:16px">
+    <div class="agenda-header">
+      <div class="agenda-num">✓</div>
+      <div><div class="agenda-title">我的申請紀錄</div><div class="agenda-sub">送出後可在這裡查看審核狀態</div></div>
+    </div>
+    <div id="mine" class="mine-sub">載入中…</div>
+  </div>
+
+  <div class="footer">FUNCTION MOVEMENT CONNECT · 鏈結體能</div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script>
+firebase.initializeApp({
+  apiKey: "AIzaSyDucRW7PkE3yQUqq3k9a2qG3c47dMY9Dio",
+  authDomain: "fmc-gym.firebaseapp.com",
+  databaseURL: "https://fmc-gym-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "fmc-gym",
+  appId: "1:17890543331:web:a714475fc7a584286a27d6"
+});
+firebase.auth();
+</script>
+<script src="fmc-auth.js"></script>
+<script>
+(function () {
+  var MIN = 100, MAX_FILES = 3, MAX_BYTES = 5 * 1024 * 1024;
+  var db = firebase.database();
+  var $ = function (id) { return document.getElementById(id); };
+  var files = [], reading = 0, me = null;
+  var STATUS = { pending: '待審核', approved: '已核准', rejected: '未通過' };
+
+  $('year-tag').textContent = new Date().getFullYear() + ' 年度';
+
+  function say(type, text) {
+    $('msg').className = 'alert ' + type;
+    $('msg').textContent = text;
+  }
+  function count() { return Array.from($('f-note').value.replace(/\s/g, '')).length; }
+  function updateCounter() {
+    var n = count();
+    $('counter').textContent = n + ' / ' + MIN + ' 字';
+    $('counter').className = 'counter' + (n >= MIN ? ' ok' : '');
+  }
+  $('f-note').addEventListener('input', updateCounter);
+
+  function readURL(file) {
+    return new Promise(function (ok, fail) {
+      var r = new FileReader();
+      r.onload = function () { ok(r.result); };
+      r.onerror = fail;
+      r.readAsDataURL(file);
+    });
+  }
+  // 照片縮到長邊 1600px 的 JPEG，避免資料庫塞爆
+  function shrink(file) {
+    return new Promise(function (ok, fail) {
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () {
+        var s = Math.min(1, 1600 / Math.max(img.width, img.height));
+        var c = document.createElement('canvas');
+        c.width = Math.round(img.width * s);
+        c.height = Math.round(img.height * s);
+        var g = c.getContext('2d');
+        g.fillStyle = '#fff';
+        g.fillRect(0, 0, c.width, c.height);
+        g.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        ok(c.toDataURL('image/jpeg', 0.82));
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); fail(new Error('decode')); };
+      img.src = url;
+    });
+  }
+
+  function renderFiles() {
+    $('file-list').textContent = '';
+    files.forEach(function (f, i) {
+      var row = document.createElement('div');
+      row.className = 'file-row';
+      var name = document.createElement('span');
+      name.textContent = (f.type === 'application/pdf' ? '📄 ' : '🖼 ') + f.name;
+      var del = document.createElement('button');
+      del.type = 'button';
+      del.textContent = '移除';
+      del.onclick = function () { files.splice(i, 1); renderFiles(); };
+      row.appendChild(name);
+      row.appendChild(del);
+      $('file-list').appendChild(row);
+    });
+  }
+
+  $('f-files').addEventListener('change', async function () {
+    var picked = Array.from(this.files);
+    this.value = '';
+    say('', '');
+    reading++;
+    for (var i = 0; i < picked.length; i++) {
+      var f = picked[i];
+      var pdf = f.type === 'application/pdf';
+      if (!pdf && f.type.indexOf('image/') !== 0) { say('err', f.name + '：只接受照片或 PDF'); continue; }
+      if (pdf && f.size > MAX_BYTES) { say('err', f.name + '：PDF 超過 5 MB'); continue; }
+      try {
+        var data = pdf ? await readURL(f) : await shrink(f);
+        if (files.length >= MAX_FILES) { say('err', '最多上傳 ' + MAX_FILES + ' 個檔案'); break; }
+        files.push({ name: f.name, type: pdf ? 'application/pdf' : 'image/jpeg', data: data });
+        renderFiles();
+      } catch (e) {
+        say('err', f.name + '：讀取失敗，請改用 JPG、PNG 或 PDF');
+      }
+    }
+    reading--;
+  });
+
+  $('form').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    if (!me) return say('err', '請先登入');
+    if (reading) return say('busy', '檔案處理中，請稍候再送出');
+    var title = $('f-title').value.trim(), date = $('f-date').value,
+        teacher = $('f-teacher').value.trim(), note = $('f-note').value.trim(),
+        amount = Number($('f-amount').value);
+    var missing = [];
+    if (!title) missing.push('研習名稱');
+    if (!date) missing.push('研習日期');
+    if (!teacher) missing.push('講師姓名');
+    if (!Number.isInteger(amount) || amount <= 0) missing.push('申請金額（正整數）');
+    if (count() < MIN) missing.push('收穫敘述（還差 ' + (MIN - count()) + ' 字）');
+    if (!files.length) missing.push('研習證明或發票');
+    if (missing.length) return say('err', '尚未完成：' + missing.join('、'));
+
+    var id = db.ref('training/applications').push().key;
+    var update = {};
+    update['applications/' + id] = {
+      coach: me, title: title, date: date, teacher: teacher, amount: amount, note: note,
+      fileNames: files.map(function (f) { return f.name; }),
+      status: 'pending', createdAt: firebase.database.ServerValue.TIMESTAMP
+    };
+    update['files/' + id] = files;
+    $('submit').disabled = true;
+    say('busy', '上傳中，請不要關閉頁面…');
+    // 一次寫入，不會出現有申請但沒附件的情況
+    db.ref('training').update(update).then(function () {
+      $('form').reset();
+      files = [];
+      renderFiles();
+      updateCounter();
+      say('ok', '✅ 已送出，等待審核');
+    }).catch(function (e) {
+      say('err', '送出失敗：' + e.message);
+    }).then(function () { $('submit').disabled = false; });
+  });
+
+  function renderMine(all) {
+    var list = Object.keys(all || {}).map(function (k) { return all[k]; })
+      .filter(function (a) { return a.coach === me; })
+      .sort(function (a, b) { return b.createdAt - a.createdAt; });
+    $('mine').textContent = list.length ? '' : '尚無申請紀錄';
+    list.forEach(function (a) {
+      var box = document.createElement('div');
+      box.className = 'mine';
+      var top = document.createElement('div');
+      top.className = 'mine-top';
+      var t = document.createElement('span');
+      t.textContent = a.title;
+      var badge = document.createElement('span');
+      badge.className = 'badge ' + a.status;
+      badge.textContent = STATUS[a.status] || a.status;
+      top.appendChild(t);
+      top.appendChild(badge);
+      var sub = document.createElement('div');
+      sub.className = 'mine-sub';
+      sub.textContent = a.date + '・' + a.teacher + '・申請 $' + Number(a.amount || 0).toLocaleString() + (a.reviewNote ? '\n主管備註：' + a.reviewNote : '');
+      box.appendChild(top);
+      box.appendChild(sub);
+      $('mine').appendChild(box);
+    });
+  }
+
+  firebase.auth().onAuthStateChanged(function (user) {
+    if (!user || me) return;
+    me = user.email.split('@')[0];
+    $('who').textContent = me + ' 教練';
+    db.ref('training/applications').on('value', function (snap) { renderMine(snap.val()); },
+      function () { $('mine').textContent = '讀取失敗，請重新整理'; });
+  });
+})();
+</script>
+</body>
+</html>
