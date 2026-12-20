@@ -80,8 +80,12 @@ input:focus,textarea:focus{outline:2px solid var(--slate-700);outline-offset:-1p
       <input type="date" id="f-date">
       <label for="f-teacher">講師姓名</label>
       <input type="text" id="f-teacher" maxlength="50">
-      <label for="f-amount">申請金額（元）</label>
+      <label for="f-amount">研習金額（元）</label>
       <input type="number" id="f-amount" inputmode="numeric" min="1" step="1">
+      <label>研習金額證明（收據、對話紀錄、匯款紀錄）</label>
+      <label class="drop" for="f-money">💰 點此選擇照片或 PDF<br><small>最多 5 個；PDF 每個上限 5 MB</small></label>
+      <input type="file" id="f-money" accept="image/*,application/pdf" multiple hidden>
+      <div id="money-list"></div>
     </div>
 
     <div class="section">
@@ -134,10 +138,12 @@ firebase.auth();
 <script src="fmc-auth.js"></script>
 <script>
 (function () {
-  var MIN = 100, MAX_FILES = 3, MAX_BYTES = 5 * 1024 * 1024;
+  var MIN = 100, MAX_BYTES = 5 * 1024 * 1024, MAX_TOTAL = 15 * 1024 * 1024;
   var db = firebase.database();
   var $ = function (id) { return document.getElementById(id); };
-  var files = [], reading = 0, me = null;
+  var reading = 0, me = null;
+  var proof = { files: [], list: 'file-list', max: 3 };
+  var money = { files: [], list: 'money-list', max: 5 };
   var STATUS = { pending: '待審核', approved: '已核准', rejected: '未通過' };
 
   $('year-tag').textContent = new Date().getFullYear() + ' 年度';
@@ -183,9 +189,9 @@ firebase.auth();
     });
   }
 
-  function renderFiles() {
-    $('file-list').textContent = '';
-    files.forEach(function (f, i) {
+  function renderFiles(group) {
+    $(group.list).textContent = '';
+    group.files.forEach(function (f, i) {
       var row = document.createElement('div');
       row.className = 'file-row';
       var name = document.createElement('span');
@@ -193,14 +199,15 @@ firebase.auth();
       var del = document.createElement('button');
       del.type = 'button';
       del.textContent = '移除';
-      del.onclick = function () { files.splice(i, 1); renderFiles(); };
+      del.onclick = function () { group.files.splice(i, 1); renderFiles(group); };
       row.appendChild(name);
       row.appendChild(del);
-      $('file-list').appendChild(row);
+      $(group.list).appendChild(row);
     });
   }
 
-  $('f-files').addEventListener('change', async function () {
+  function bindPicker(inputId, group) {
+  $(inputId).addEventListener('change', async function () {
     var picked = Array.from(this.files);
     this.value = '';
     say('', '');
@@ -212,15 +219,18 @@ firebase.auth();
       if (pdf && f.size > MAX_BYTES) { say('err', f.name + '：PDF 超過 5 MB'); continue; }
       try {
         var data = pdf ? await readURL(f) : await shrink(f);
-        if (files.length >= MAX_FILES) { say('err', '最多上傳 ' + MAX_FILES + ' 個檔案'); break; }
-        files.push({ name: f.name, type: pdf ? 'application/pdf' : 'image/jpeg', data: data });
-        renderFiles();
+        if (group.files.length >= group.max) { say('err', '這一欄最多上傳 ' + group.max + ' 個檔案'); break; }
+        group.files.push({ name: f.name, type: pdf ? 'application/pdf' : 'image/jpeg', data: data });
+        renderFiles(group);
       } catch (e) {
         say('err', f.name + '：讀取失敗，請改用 JPG、PNG 或 PDF');
       }
     }
     reading--;
   });
+  }
+  bindPicker('f-files', proof);
+  bindPicker('f-money', money);
 
   $('form').addEventListener('submit', function (ev) {
     ev.preventDefault();
@@ -233,11 +243,19 @@ firebase.auth();
     if (!title) missing.push('研習名稱');
     if (!date) missing.push('研習日期');
     if (!teacher) missing.push('講師姓名');
-    if (!Number.isInteger(amount) || amount <= 0) missing.push('申請金額（正整數）');
+    if (!Number.isInteger(amount) || amount <= 0) missing.push('研習金額（正整數）');
     if (count() < MIN) missing.push('收穫敘述（還差 ' + (MIN - count()) + ' 字）');
-    if (!files.length) missing.push('研習證明或發票');
+    if (!money.files.length) missing.push('研習金額證明');
+    if (!proof.files.length) missing.push('研習證明或發票');
     if (missing.length) return say('err', '尚未完成：' + missing.join('、'));
 
+    var files = proof.files.concat(money.files.map(function (f) {
+      return { name: f.name, type: f.type, data: f.data, kind: 'money' };
+    }));
+    // 資料庫單次寫入上限 16 MB
+    if (files.reduce(function (n, f) { return n + f.data.length; }, 0) > MAX_TOTAL) {
+      return say('err', '附件總大小太大，請減少 PDF 或改用照片上傳');
+    }
     var id = db.ref('training/applications').push().key;
     var update = {};
     update['applications/' + id] = {
@@ -251,8 +269,7 @@ firebase.auth();
     // 一次寫入，不會出現有申請但沒附件的情況
     db.ref('training').update(update).then(function () {
       $('form').reset();
-      files = [];
-      renderFiles();
+      [proof, money].forEach(function (g) { g.files = []; renderFiles(g); });
       updateCounter();
       say('ok', '✅ 已送出，等待審核');
     }).catch(function (e) {
@@ -279,7 +296,7 @@ firebase.auth();
       top.appendChild(badge);
       var sub = document.createElement('div');
       sub.className = 'mine-sub';
-      sub.textContent = a.date + '・' + a.teacher + '・申請 $' + Number(a.amount || 0).toLocaleString() + (a.status === 'approved' && a.subsidyPercent ? '\n核准 $' + Number(a.approvedAmount).toLocaleString() + '（' + a.subsidyPercent + '%）' : '') +
+      sub.textContent = a.date + '・' + a.teacher + '・研習金額 $' + Number(a.amount || 0).toLocaleString() + (a.status === 'approved' && a.subsidyPercent ? '\n核准 $' + Number(a.approvedAmount).toLocaleString() + '（' + a.subsidyPercent + '%）' : '') +
         (a.reviewNote ? '\n主管備註：' + a.reviewNote : '');
       box.appendChild(top);
       box.appendChild(sub);

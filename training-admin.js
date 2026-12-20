@@ -45,7 +45,7 @@
       box.textContent = '';
       Object.values(snap.val() || {}).forEach(function (f) {
         var url = toBlobUrl(f);
-        var link = el('a', 'display:block;margin-top:8px;font-size:13px;color:var(--blue)', '⬇ ' + f.name);
+        var link = el('a', 'display:block;margin-top:8px;font-size:13px;color:var(--blue)', '⬇ ' + (f.kind === 'money' ? '金額證明｜' : '研習證明｜') + f.name);
         link.href = url;
         if (f.type === 'application/pdf') link.target = '_blank';
         else link.download = f.name.replace(/\.[^.]*$/, '') + '.jpg';
