@@ -1,4 +1,4 @@
-// 後台「進修補助」分頁（只有管理員看得到）。申請資料在 training/applications，附件在 training/files（點開才下載）。
+// 後台「進修補助」分頁（登入的教練都能看，只有管理員能審核／刪除）。申請資料在 training/applications，附件在 training/files（點開才下載）。
 (function () {
   var STATUS = { pending: ['待審核', 'amber'], approved: ['已核准', 'green'], rejected: ['未通過', 'red'] };
   var TYPES = ['image/jpeg', 'application/pdf'];
@@ -11,8 +11,8 @@
     return !!user && user.email === ADMIN;
   }
   // 這只是畫面限制，資料庫規則仍允許所有教練讀寫
-  firebase.auth().onAuthStateChanged(function () {
-    document.getElementById('training-nav').style.display = isAdmin() ? '' : 'none';
+  firebase.auth().onAuthStateChanged(function (user) {
+    document.getElementById('training-nav').style.display = user ? '' : 'none';
   });
   var coachSelect = document.getElementById('training-coach');
   COACHES.forEach(function (id) {
@@ -187,15 +187,16 @@
         ? '核准 ' + money(a.approvedAmount) + '（研習金額 ' + money(a.amount) + ' 的 ' + a.subsidyPercent + '%）'
         : '尚未設定補助比例'));
     }
-    var picker = percentPicker(a);
-    c.appendChild(picker.box);
+    var admin = isAdmin();
+    var picker = admin ? percentPicker(a) : null;
+    if (picker) c.appendChild(picker.box);
     var box = el('div');
     var see = el('button', '', '📎 查看附件（' + (a.fileNames || []).length + '）');
     see.className = 'btn';
     see.onclick = function () { showFiles(id, box, see); };
     var row = el('div', 'display:flex;gap:8px;flex-wrap:wrap;margin-top:12px');
     row.appendChild(see);
-    [['approved', '✅ 核准'], ['rejected', '✖ 未通過']].forEach(function (x) {
+    if (admin) [['approved', '✅ 核准'], ['rejected', '✖ 未通過']].forEach(function (x) {
       if (a.status === x[0] && x[0] === 'rejected') return;
       var b = el('button', '', a.status === x[0] ? '💾 更新比例' : x[1]);
       b.className = 'btn';
@@ -205,14 +206,14 @@
     var del = el('button', 'margin-left:auto', '🗑️ 刪除');
     del.className = 'btn btn-danger';
     del.onclick = function () { remove(id, a); };
-    row.appendChild(del);
+    if (admin) row.appendChild(del);
     c.appendChild(row);
     c.appendChild(box);
     return c;
   }
 
   window.loadTraining = function () {
-    if (!isAdmin()) return;
+    if (!firebase.auth().currentUser) return;
     var coach = document.getElementById('training-coach').value;
     var list = document.getElementById('training-list');
     var cnt = document.getElementById('training-count');
