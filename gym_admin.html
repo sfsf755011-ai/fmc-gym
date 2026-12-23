@@ -1301,9 +1301,23 @@ function normalizeContracts(list) {
   });
 }
 
+// 只讀後台需要的項目。不要整包讀 data：signatures、contracts 含簽名圖片，已累積到十幾 MB，整包讀會讓後台卡在空白畫面
+function _fbReadData(ok, fail) {
+  var keys = ['coaches', 'students', 'records', 'auditlog', 'trialCheckins', 'assessments', 'admin_pw'];
+  var val = {}, left = keys.length, failed = null;
+  keys.forEach(function(k) {
+    fbdb.ref('data/' + k).once('value', function(snap) {
+      val[k] = snap.val();
+      done();
+    }, function(err) { failed = failed || err; done(); });
+  });
+  function done() {
+    if (--left) return;
+    if (failed) fail(failed); else ok(val);
+  }
+}
 function fbLoadAll(cb) {
-  fbdb.ref('data').once('value', function(snap) {
-    var val = snap.val() || {};
+  _fbReadData(function(val) {
     // Convert Firebase data (may be object or array) back to arrays
     function toArr(v) {
       if (!v) return [];
@@ -2301,7 +2315,7 @@ function renderSalary2(){
   var month=document.getElementById('salary2-month').value;
   if(!month) return;
   var dispName=COACH_DISPLAY[coach]||coach;
-  document.getElementById('salary2-coach-label').textContent=dispName;
+  document.getElementById('salary2-coach-label').textContent=_coachLabelZh(coach,dispName);
   document.getElementById('salary2-month-label').textContent=month;
 
   // Non-admin: show frozen saved result
@@ -2884,6 +2898,7 @@ function _renderSalaryInner(){
   var isSimpleCoach=(coachName==='dolly'||coachName==='elly'); // 二店教練：無店業績乘數、無個人業績加減
   var month=document.getElementById('salary-month').value;
   if(!month){return;}
+  document.getElementById('salary-coach-label').textContent=_coachLabelZh(coachName,coachName+'教練');
 
   // Non-admin: read from saved coachResults instead of recalculating (skip for shian who is admin-owner)
   if(!_salaryAdmin && window._savedCoachResult && coachName!=='shian'){
@@ -3003,7 +3018,7 @@ function _renderSalaryInner(){
 
   // Coach display name
   var coachDisplayNames={apple:'apple教練',sherry:'sherry教練',jay:'jay教練',jenny:'jenny教練',yoyo:'yoyo教練',shian:'shian教練',dolly:'dolly教練',elly:'elly教練'};
-  document.getElementById('salary-coach-label').textContent=coachDisplayNames[coachName]||coachName;
+  document.getElementById('salary-coach-label').textContent=_coachLabelZh(coachName,coachDisplayNames[coachName]||coachName);
   document.getElementById('salary-month-label').textContent=month+' 薪資試算';
 
   // 顯示/隱藏 shian 欄位
@@ -3203,6 +3218,9 @@ function _renderSalaryInner(){
 // ══ 主管薪資總表 ══
 var ADMIN_COACHES = ['apple','sherry','jay','jenny','yoyo','shian'];
 var ADMIN_COACHES_STORE2 = ['dolly','elly']; // 二店教練（薪資獨立）
+// 薪資畫面與薪資單標題用的中文姓名（只用於顯示，不參與資料比對）
+var COACH_ZH = {elly:'呂紹璦',dolly:'黃育萱',jay:'陳傑',yoyo:'張有容',jenny:'謝巧蓁',apple:'吳若蘋',sherry:'李孟璇',shian:'郭士銜'};
+function _coachLabelZh(key,disp){return (disp||key)+(COACH_ZH[key]?'（'+COACH_ZH[key]+'）':'');}
 var COACH_DISPLAY = {apple:'apple教練',sherry:'sherry教練',jay:'jay教練',jenny:'jenny教練',yoyo:'yoyo教練',shian:'shian教練',dolly:'dolly教練',elly:'elly教練'};
 
 function autoTrialCount(coachDisplayName, monthStr){
