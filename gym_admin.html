@@ -2819,11 +2819,11 @@ function _coachMonthRecs(dispName,month){
 // ── 個人薪資單輸出 Excel：直接讀畫面上已算好的內容，不重新計算 ──
 var _xlsxLoading=null;
 function _loadXLSX(){
-  if(window.XLSX)return Promise.resolve();
+  if(window.ExcelJS)return Promise.resolve();
   if(!_xlsxLoading)_xlsxLoading=new Promise(function(ok,fail){
     var sc=document.createElement('script');
-    sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
-    sc.integrity='sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA==';
+    sc.src='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
+    sc.integrity='sha512-dlPw+ytv/6JyepmelABrgeYgHI0O+frEwgfnPdXDTOIZz+eDgfW07QXG02/O8COfivBdGNINy+Vex+lYmJ5rxw==';
     sc.crossOrigin='anonymous';
     sc.onload=ok;
     sc.onerror=function(){_xlsxLoading=null;sc.remove();fail();};
@@ -2832,18 +2832,18 @@ function _loadXLSX(){
   return _xlsxLoading;
 }
 // "NT$25,200"／"-NT$500" 轉成數字，其他文字原樣保留
+function _isMoneyText(t){return /^-?\s*NT\$\s*-?[\d,]+(\.\d+)?$/.test((t||'').trim());}
 function _xlsxCell(t){
   t=(t||'').trim();
   var m=t.match(/^(-?)\s*NT\$\s*(-?[\d,]+(?:\.\d+)?)$/);
   return m?Number(m[2].replace(/,/g,''))*(m[1]?-1:1):t;
 }
-function _payslipRows(prefix){
+// 從畫面讀出薪資單內容（不重新計算），整理成帶樣式標記的列
+function _payslipData(prefix){
   var el=function(id){return document.getElementById(prefix+'-'+id);};
-  var month=el('month').value;
-  var rows=[['FMC 薪資明細'],['教練',el('coach-label').textContent.trim()],['月份',month],[]];
-  rows.push(['當月摘要']);
+  var month=el('month').value, coach=el('coach-label').textContent.trim();
+  var rows=[{k:'title',v:'FMC 薪資明細'},{k:'meta',label:'教練',v:coach},{k:'meta',label:'月份',v:month},{k:'gap'},{k:'sec',v:'當月摘要'}];
   Array.prototype.forEach.call(el('metrics').children,function(card){
-    // 卡片結構：標題、數值、（選填）以 <br> 分行的小字
     var parts=[];
     Array.prototype.forEach.call(card.children,function(node,i){
       if(i<2){parts.push(node.textContent.trim());return;}
@@ -2853,39 +2853,118 @@ function _payslipRows(prefix){
       });
     });
     if(!parts.length)return;
-    rows.push([parts[0],_xlsxCell(parts[1])]);
+    rows.push({k:'kv',label:parts[0],v:_xlsxCell(parts[1]),money:_isMoneyText(parts[1])});
     parts.slice(2).forEach(function(line){
       var kv=line.split('：');
-      rows.push(['　'+kv[0],kv.length>1?(isNaN(Number(kv[1]))?_xlsxCell(kv[1]):Number(kv[1])):'']);
+      var v=kv.length>1?(isNaN(Number(kv[1]))?_xlsxCell(kv[1]):Number(kv[1])):'';
+      rows.push({k:'sub',label:kv[0],v:v,money:kv.length>1&&_isMoneyText(kv[1])});
     });
   });
-  rows.push([],['薪資明細','金額']);
+  rows.push({k:'gap'},{k:'sec',v:'薪資明細'});
   Array.prototype.forEach.call(el('breakdown').children,function(line){
     var sp=line.querySelectorAll('span');
-    if(sp.length>=2)rows.push([sp[0].textContent,_xlsxCell(sp[sp.length-1].textContent)]);
+    if(sp.length<2)return;
+    var label=sp[0].textContent, amtEl=sp[sp.length-1], col=amtEl.style.color||'';
+    var tone=label.charAt(0)==='　'?'muted':/red/.test(col)?'red':/green/.test(col)?'green':'';
+    rows.push({k:'line',label:label.replace(/^　+/,''),v:_xlsxCell(amtEl.textContent),tone:tone,indent:label.charAt(0)==='　',bold:/700|bold/.test(amtEl.style.fontWeight||'')});
   });
-  rows.push(['本月應付薪資',_xlsxCell(el('total').textContent)],[],['本月已付款業績明細']);
+  rows.push({k:'total',label:'本月應付薪資',v:_xlsxCell(el('total').textContent)},{k:'gap'},{k:'sec',v:'本月已付款業績明細'});
   var list=el('revenue-list'), table=list.querySelector('table');
-  if(!table){rows.push([list.textContent.trim()]);return rows;}
-  Array.prototype.forEach.call(table.rows,function(tr){
-    rows.push(Array.prototype.map.call(tr.cells,function(td){return _xlsxCell(td.textContent);}));
+  if(!table){rows.push({k:'note',v:list.textContent.trim()});return rows;}
+  Array.prototype.forEach.call(table.rows,function(tr,i){
+    rows.push({k:i?'tbl':'tblhead',cells:Array.prototype.map.call(tr.cells,function(td){return _xlsxCell(td.textContent);})});
   });
   var sum=list.lastElementChild&&list.lastElementChild.querySelectorAll('span');
-  if(sum&&sum.length>=2)rows.push([sum[0].textContent,_xlsxCell(sum[sum.length-1].textContent)]);
+  if(sum&&sum.length>=2)rows.push({k:'tblsum',label:sum[0].textContent.trim(),v:_xlsxCell(sum[sum.length-1].textContent)});
   return rows;
+}
+// 把整理好的列畫成有配色的 Excel（ExcelJS）
+function _payslipWorkbook(ExcelJS,rows){
+  var C={navy:'FF1E293B',blue:'FF2563EB',paleBlue:'FFDBEAFE',grey:'FFF1F5F9',zebra:'FFF8FAFC',line:'FFE2E8F0',green:'FF15803D',red:'FFB91C1C',muted:'FF64748B',white:'FFFFFFFF',ink:'FF0F172A',gold:'FFFEF3C7'};
+  var MONEY='"NT$"#,##0;-"NT$"#,##0', NUM='#,##0';
+  var wb=new ExcelJS.Workbook(), ws=wb.addWorksheet('薪資明細',{views:[{showGridLines:false}],pageSetup:{paperSize:9,orientation:'portrait',fitToPage:true,fitToWidth:1,fitToHeight:0}});
+  ws.columns=[{width:38},{width:18},{width:16},{width:16},{width:16}];
+  var fill=function(c){return {type:'pattern',pattern:'solid',fgColor:{argb:c}};};
+  var bottom={bottom:{style:'thin',color:{argb:C.line}}};
+  var font=function(o){return Object.assign({name:'Microsoft JhengHei',size:11,color:{argb:C.ink}},o);};
+  var zebra=0;
+  function style(cell,o){
+    if(o.font)cell.font=font(o.font);
+    if(o.fill)cell.fill=fill(o.fill);
+    if(o.align)cell.alignment=o.align;
+    if(o.border)cell.border=o.border;
+    if(o.fmt)cell.numFmt=o.fmt;
+  }
+  function band(r,text,o){ // 橫跨 A:E 的色帶
+    ws.mergeCells(r.number,1,r.number,5);
+    var c=r.getCell(1); c.value=text;
+    style(c,{font:o.font,fill:o.fill,align:{vertical:'middle',horizontal:'left',indent:1}});
+    r.height=o.h;
+  }
+  rows.forEach(function(d){
+    var r=ws.addRow([]);
+    if(d.k==='title'){band(r,d.v,{fill:C.navy,font:{size:18,bold:true,color:{argb:C.white}},h:38});}
+    else if(d.k==='meta'){
+      var a=r.getCell(1); a.value=d.label; style(a,{font:{bold:true,color:{argb:C.muted}},fill:C.grey,align:{vertical:'middle',indent:1}});
+      ws.mergeCells(r.number,2,r.number,5);
+      var b=r.getCell(2); b.value=d.v; style(b,{font:{bold:true,size:d.label==='教練'?14:12},fill:C.grey,align:{vertical:'middle',horizontal:'left'}});
+      r.height=26;
+    }
+    else if(d.k==='gap'){r.height=10;}
+    else if(d.k==='sec'){band(r,d.v,{fill:C.blue,font:{size:12,bold:true,color:{argb:C.white}},h:26});zebra=0;}
+    else if(d.k==='kv'||d.k==='sub'){
+      var sub=d.k==='sub';
+      var l=r.getCell(1); l.value=d.label; style(l,{font:sub?{size:10,color:{argb:C.muted}}:{bold:true},fill:sub?C.white:C.grey,align:{vertical:'middle',indent:sub?3:1},border:bottom});
+      var v=r.getCell(2); v.value=d.v; style(v,{font:sub?{size:10,color:{argb:C.muted}}:{bold:true,size:12},fill:sub?C.white:C.grey,align:{vertical:'middle',horizontal:'right'},border:bottom,fmt:typeof d.v==='number'?(d.money?MONEY:NUM):undefined});
+      r.height=sub?20:24;
+    }
+    else if(d.k==='line'){
+      var tone=d.tone, col=tone==='red'?C.red:tone==='green'?C.green:tone==='muted'?C.muted:C.ink;
+      var l2=r.getCell(1); l2.value=d.label; style(l2,{font:{bold:d.bold,size:tone==='muted'?10:11,color:{argb:tone==='muted'?C.muted:C.ink}},fill:(zebra++%2)?C.zebra:C.white,align:{vertical:'middle',indent:d.indent?3:1},border:bottom});
+      var v2=r.getCell(2); v2.value=d.v; style(v2,{font:{bold:d.bold,size:tone==='muted'?10:11,color:{argb:col}},fill:(zebra%2)?C.white:C.zebra,align:{vertical:'middle',horizontal:'right'},border:bottom,fmt:typeof d.v==='number'?MONEY:undefined});
+      r.height=22;
+    }
+    else if(d.k==='total'){
+      var l3=r.getCell(1); l3.value=d.label; style(l3,{font:{bold:true,size:14,color:{argb:C.white}},fill:C.navy,align:{vertical:'middle',indent:1}});
+      var v3=r.getCell(2); v3.value=d.v; style(v3,{font:{bold:true,size:16,color:{argb:C.white}},fill:C.navy,align:{vertical:'middle',horizontal:'right'},fmt:MONEY});
+      for(var c3=3;c3<=5;c3++)style(r.getCell(c3),{fill:C.navy});
+      r.height=36;
+    }
+    else if(d.k==='tblhead'){
+      d.cells.forEach(function(t,i){var c=r.getCell(i+1);c.value=t;style(c,{font:{bold:true,color:{argb:'FF1E3A8A'}},fill:C.paleBlue,align:{vertical:'middle',horizontal:i===2?'right':'left',indent:i===0?1:0}});});
+      r.height=24;zebra=0;
+    }
+    else if(d.k==='tbl'){
+      d.cells.forEach(function(t,i){var c=r.getCell(i+1);c.value=t;style(c,{font:{size:10},fill:(zebra%2)?C.zebra:C.white,align:{vertical:'middle',horizontal:i===2?'right':'left',indent:i===0?1:0},border:bottom,fmt:typeof t==='number'?NUM:undefined});});
+      zebra++;r.height=20;
+    }
+    else if(d.k==='tblsum'){
+      var l4=r.getCell(1); l4.value=d.label; style(l4,{font:{bold:true},fill:C.gold,align:{vertical:'middle',indent:1}});
+      for(var c4=2;c4<=5;c4++)style(r.getCell(c4),{fill:C.gold});
+      var v4=r.getCell(3); v4.value=d.v; style(v4,{font:{bold:true},fill:C.gold,align:{vertical:'middle',horizontal:'right'},fmt:NUM});
+      r.height=26;
+    }
+    else if(d.k==='note'){
+      ws.mergeCells(r.number,1,r.number,5);
+      var n=r.getCell(1); n.value=d.v; style(n,{font:{color:{argb:C.muted}},align:{indent:1}});
+    }
+  });
+  return wb;
 }
 function exportPayslipExcel(prefix){
   var total=document.getElementById(prefix+'-total').textContent.trim();
   if(!document.getElementById(prefix+'-month').value||total==='—'){toast('請先選擇月份');return;}
   _loadXLSX().then(function(){
-    var rows=_payslipRows(prefix);
-    var ws=XLSX.utils.aoa_to_sheet(rows);
-    ws['!cols']=[{wch:40},{wch:16},{wch:16},{wch:16},{wch:16},{wch:16}];
-    Object.keys(ws).forEach(function(k){if(k[0]!=='!'&&ws[k].t==='n'&&Math.abs(ws[k].v)>=1000)ws[k].z='#,##0';});
-    var wb=XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb,ws,'薪資明細');
-    XLSX.writeFile(wb,rows[2][1]+'_'+rows[1][1]+'_薪資明細.xlsx');
-    toast('✓ Excel 已下載');
+    var rows=_payslipData(prefix);
+    var coach=rows[1].v, month=rows[2].v;
+    return _payslipWorkbook(window.ExcelJS,rows).xlsx.writeBuffer().then(function(buf){
+      var url=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+      var a=document.createElement('a');
+      a.href=url;a.download=month+'_'+coach+'_薪資明細.xlsx';
+      document.body.appendChild(a);a.click();a.remove();
+      setTimeout(function(){URL.revokeObjectURL(url);},4000);
+      toast('✓ Excel 已下載');
+    });
   }).catch(function(e){console.error('[exportPayslipExcel]',e);toast('Excel 輸出失敗，請檢查網路後再試');});
 }
 
