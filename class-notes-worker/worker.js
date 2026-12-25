@@ -73,19 +73,28 @@ export default {
 
     const props = {};
     Object.keys(FIELDS).forEach(k => { props[k] = { type: 'STRING' }; });
-    const model = env.GEMINI_MODEL || 'gemini-2.5-flash';
-    const g = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: buildPrompt(String(body.studentName || '').slice(0, 40)) }, { inline_data: { mime_type: mime, data: audio } }] }],
-        generationConfig: {
-          temperature: 0.1,
-          responseMimeType: 'application/json',
-          responseSchema: { type: 'OBJECT', properties: props, required: Object.keys(FIELDS) },
-        },
-      }),
+    const models = [env.GEMINI_MODEL, 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'].filter(Boolean);
+    const payload = JSON.stringify({
+      contents: [{ parts: [{ text: buildPrompt(String(body.studentName || '').slice(0, 40)) }, { inline_data: { mime_type: mime, data: audio } }] }],
+      generationConfig: {
+        temperature: 0.1,
+        responseMimeType: 'application/json',
+        responseSchema: { type: 'OBJECT', properties: props, required: Object.keys(FIELDS) },
+      },
     });
+    let g = null;
+    for (const model of models) {
+      const t0 = Date.now();
+      g = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+        body: payload,
+        signal: AbortSignal.timeout(100000),
+      });
+      console.log('gemini', model, g.status, (Date.now() - t0) + 'ms', 'audioB64=' + audio.length);
+      if (g.status !== 404) break; // 404 = 這個模型名稱不存在，換下一個
+      console.log('model not found', model);
+    }
     if (!g.ok) {
       const t = await g.text();
       console.log('gemini error', g.status, t.slice(0, 500));
