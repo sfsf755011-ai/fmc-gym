@@ -46,12 +46,16 @@ textarea{min-height:64px;resize:vertical;line-height:1.5}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0));transform:translateX(-50%);background:#0f172acc;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:99;display:none;max-width:86%}
 .err{background:#fef2f2;color:var(--red);border-radius:10px;padding:10px;font-size:14px;margin-top:10px}
 details summary{font-size:13px;color:var(--mute);margin-top:10px}
+.linebar{background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:14px;line-height:1.6}.linebar b{color:var(--amber)}.linebar a{display:block;margin-top:8px;text-align:center;background:var(--blue);color:#fff;border-radius:10px;padding:11px;font-weight:700;text-decoration:none}
 .hide{display:none!important}
 </style>
 </head>
 <body>
 <header><div class="hin"><button id="back" class="hide" onclick="goList()">‹</button><h1 id="title">課堂錄音紀錄</h1></div></header>
 <div class="wrap">
+  <div class="linebar hide" id="linebar"><b>⚠️ 你正在 LINE 裡面開啟</b><br>LINE 內建瀏覽器不能錄音。請改用手機瀏覽器開啟：
+    <a id="line-open" href="#">用 Chrome／Safari 開啟</a>
+  </div>
 
   <!-- 學員清單 -->
   <section id="v-list">
@@ -277,6 +281,15 @@ function delNote(){
   delArm = false; b.textContent = '刪除這筆紀錄';
   db.ref('data/classNotes/'+skey(cur)+'/'+editId).remove(function(err){ if (err) toast('刪除失敗'); else { toast('已刪除'); newRecord(); } });
 }
+
+// ── LINE 內建瀏覽器不能錄音：引導改用外部瀏覽器 ──
+(function(){
+  if (!/Line\//i.test(navigator.userAgent)) return;
+  var u = new URL(location.href); u.searchParams.set('openExternalBrowser','1');
+  var a = $('line-open'); a.href = u.toString();
+  if (/Android/i.test(navigator.userAgent)) a.href = 'intent://' + location.host + location.pathname + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(u.toString()) + ';end';
+  $('linebar').classList.remove('hide');
+})();
 window.addEventListener('beforeunload', stopStream);
 </script>
 <script src="fmc-auth.js"></script>
