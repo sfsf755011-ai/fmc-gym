@@ -82,23 +82,29 @@ export default {
         responseSchema: { type: 'OBJECT', properties: props, required: Object.keys(FIELDS) },
       },
     });
-    let g = null;
+    let g = null, tried = [];
     for (const model of models) {
       const t0 = Date.now();
-      g = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-        body: payload,
-        signal: AbortSignal.timeout(100000),
-      });
+      try {
+        g = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+          body: payload,
+          signal: AbortSignal.timeout(45000),
+        });
+      } catch (e) { g = null; tried.push(model + ':timeout'); console.log('gemini', model, 'timeout/err', (Date.now() - t0) + 'ms'); continue; }
       console.log('gemini', model, g.status, (Date.now() - t0) + 'ms', 'audioB64=' + audio.length);
-      if (g.status !== 404) break; // 404 = 這個模型名稱不存在，換下一個
-      console.log('model not found', model);
+      if (g.ok) break;
+      tried.push(model + ':' + g.status);
+      // 404 模型不存在、429 額度/頻率、5xx 忙碌或暫時故障 → 換下一個模型；其他錯誤（400/403）直接回報
+      if (![404, 429, 500, 502, 503, 504].includes(g.status)) break;
+      if (g.status === 503 || g.status === 429) await new Promise(r => setTimeout(r, 1500));
     }
+    if (!g) return json(req, { error: 'Gemini 沒有回應，請稍後再試（' + tried.join(', ') + '）' }, 504);
     if (!g.ok) {
       const t = await g.text();
       console.log('gemini error', g.status, t.slice(0, 500));
-      return json(req, { error: 'Gemini 辨識失敗（' + g.status + '）' }, 502);
+      return json(req, { error: 'Gemini 辨識失敗（' + g.status + '，已試：' + tried.join(', ') + '）' }, 502);
     }
     let out;
     try {
