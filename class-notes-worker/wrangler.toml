@@ -1,0 +1,8 @@
+name = "fmc-class-notes"
+main = "worker.js"
+compatibility_date = "2024-01-01"
+keep_vars = true
+
+# 機密（不要寫在這裡）：
+#   npx wrangler secret put GEMINI_API_KEY
+# 可選變數：GEMINI_MODEL（預設 gemini-2.5-flash）

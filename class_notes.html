@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>FMC 課堂錄音紀錄</title>
+<style>
+:root{--bg:#f1f5f9;--card:#fff;--ink:#0f172a;--mute:#64748b;--line:#e2e8f0;--head:#1e293b;--blue:#2563eb;--red:#dc2626;--green:#16a34a;--amber:#d97706}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:-apple-system,BlinkMacSystemFont,'PingFang TC','Microsoft JhengHei',sans-serif;background:var(--bg);color:var(--ink);padding-bottom:env(safe-area-inset-bottom,0)}
+header{position:sticky;top:0;z-index:50;background:var(--head);color:#fff;padding:env(safe-area-inset-top,0) 0 0}
+.hin{display:flex;align-items:center;gap:8px;height:52px;padding:0 14px}
+.hin h1{font-size:16px;flex:1}
+.hin button{background:none;border:0;color:#fff;font-size:22px;padding:4px 8px}
+.wrap{padding:12px 14px 40px;max-width:640px;margin:0 auto}
+.search{width:100%;height:42px;border-radius:10px;border:1px solid var(--line);padding:0 12px;font-size:16px;margin-bottom:10px}
+.chips{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;padding-bottom:2px}
+.chip{flex:none;padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:#fff;font-size:13px}
+.chip.on{background:var(--head);color:#fff;border-color:var(--head)}
+.stu{display:flex;align-items:center;justify-content:space-between;background:var(--card);border-radius:12px;padding:13px 14px;margin-bottom:8px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.stu b{font-size:16px}.stu small{color:var(--mute)}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.rec-area{text-align:center;padding:18px 14px}
+.rec-btn{width:92px;height:92px;border-radius:50%;border:0;background:var(--red);color:#fff;font-size:34px;box-shadow:0 4px 14px rgba(220,38,38,.35)}
+.rec-btn.on{animation:pulse 1.2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(220,38,38,.5)}100%{box-shadow:0 0 0 22px rgba(220,38,38,0)}}
+.timer{font-size:28px;font-weight:700;margin-top:10px;font-variant-numeric:tabular-nums}
+.hint{font-size:13px;color:var(--mute);margin-top:6px;min-height:18px}
+label{display:block;font-size:13px;font-weight:700;color:var(--mute);margin:12px 0 4px}
+textarea,input[type=date],select{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px;font-family:inherit;background:#fff}
+textarea{min-height:64px;resize:vertical;line-height:1.5}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:14px;font-size:16px;font-weight:700;background:var(--blue);color:#fff;margin-top:14px}
+.btn.sec{background:#e2e8f0;color:var(--ink)}.btn.del{background:#fee2e2;color:var(--red)}
+.btn:disabled{opacity:.5}
+.note-h{display:flex;justify-content:space-between;font-size:14px;font-weight:700}
+.note-h span{color:var(--mute);font-weight:400;font-size:12px}
+.f{margin-top:8px;font-size:14px;line-height:1.55;white-space:pre-wrap}
+.f em{font-style:normal;font-size:12px;font-weight:700;color:var(--blue);display:block}
+.tag{display:inline-block;font-size:12px;background:#eff6ff;color:var(--blue);border-radius:6px;padding:1px 8px;margin-left:6px}
+.empty{text-align:center;color:var(--mute);padding:30px 0;font-size:14px}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0));transform:translateX(-50%);background:#0f172acc;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:99;display:none;max-width:86%}
+.err{background:#fef2f2;color:var(--red);border-radius:10px;padding:10px;font-size:14px;margin-top:10px}
+details summary{font-size:13px;color:var(--mute);margin-top:10px}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<header><div class="hin"><button id="back" class="hide" onclick="goList()">‹</button><h1 id="title">課堂錄音紀錄</h1></div></header>
+<div class="wrap">
+
+  <!-- 學員清單 -->
+  <section id="v-list">
+    <input class="search" id="q" placeholder="搜尋學員姓名" oninput="renderList()">
+    <div class="chips" id="chips"></div>
+    <div id="list"><div class="empty">載入學員中…</div></div>
+  </section>
+
+  <!-- 單一學員 -->
+  <section id="v-stu" class="hide">
+    <div class="card rec-area" id="rec-card">
+      <button class="rec-btn" id="recbtn" onclick="toggleRec()">🎙</button>
+      <div class="timer" id="timer">00:00</div>
+      <div class="hint" id="rechint">點麥克風開始錄音，說完再點一次停止</div>
+      <div id="recerr"></div>
+      <button class="btn sec hide" id="retry" onclick="analyze()">重新分析剛才的錄音</button>
+      <button class="btn sec" onclick="manualNew()">✍️ 不錄音，手動新增</button>
+    </div>
+
+    <div class="card hide" id="form-card">
+      <div class="note-h">確認並儲存紀錄 <span id="form-mode"></span></div>
+      <label>日期</label><input type="date" id="f-date">
+      <label>評估結果（含關節活動角度）</label><textarea id="f-evaluation"></textarea>
+      <label>側臥介入</label>
+      <select id="f-sideLying"><option value="">—</option><option>左</option><option>右</option><option>雙側</option></select>
+      <label>ghope</label><textarea id="f-ghope"></textarea>
+      <label>身體狀況</label><textarea id="f-condition"></textarea>
+      <label>動作問題</label><textarea id="f-movementIssue"></textarea>
+      <label>回家作業</label><textarea id="f-homework"></textarea>
+      <label>其他</label><textarea id="f-other"></textarea>
+      <details id="tr-wrap"><summary>逐字稿</summary><textarea id="f-transcript" style="min-height:120px;margin-top:6px"></textarea></details>
+      <button class="btn" id="savebtn" onclick="saveNote()">💾 儲存到雲端</button>
+      <button class="btn sec" onclick="cancelForm()">取消</button>
+      <button class="btn del hide" id="delbtn" onclick="delNote()">刪除這筆紀錄</button>
+    </div>
+
+    <div id="history"></div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<script>
+var WORKER_URL = 'https://fmc-class-notes.sfsf755011.workers.dev/analyze';
+var MAX_SEC = 15 * 60;
+var FIELDS = [
+  ['evaluation','評估結果'],['sideLying','側臥介入'],['ghope','ghope'],
+  ['condition','身體狀況'],['movementIssue','動作問題'],['homework','回家作業'],['other','其他']
+];
+firebase.initializeApp({
+  apiKey:"AIzaSyDucRW7PkE3yQUqq3k9a2qG3c47dMY9Dio",authDomain:"fmc-gym.firebaseapp.com",
+  databaseURL:"https://fmc-gym-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"fmc-gym"
+});
+var auth = firebase.auth(), db = firebase.database();
+var students = [], coachFilter = '', cur = null, notes = {}, editId = null;
+var rec = null, chunks = [], stream = null, tick = null, secs = 0, lastBlob = null, lastMime = '', wake = null;
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function toast(m){ var t=$('toast'); t.textContent=m; t.style.display='block'; clearTimeout(t._h); t._h=setTimeout(function(){t.style.display='none';},2600); }
+function today(){ var d=new Date(); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+function coachKey(){ var u=auth.currentUser; return u && u.email ? u.email.split('@')[0] : ''; }
+function skey(s){ return String(s.id != null ? s.id : students.indexOf(s)); }
+
+// ── 學員 ──
+auth.onAuthStateChanged(function(u){ if (u) loadStudents(); });
+function loadStudents(){
+  db.ref('data/students').once('value', function(snap){
+    var v = snap.val() || [];
+    students = (Array.isArray(v) ? v : Object.values(v)).filter(Boolean);
+    var me = coachKey(), names = {};
+    students.forEach(function(s){ if (s.coach) names[s.coach] = 1; });
+    var list = Object.keys(names).sort();
+    var mine = list.filter(function(n){ return n.toLowerCase().indexOf(me) === 0; });
+    coachFilter = (me === 'shian' || !mine.length) ? '' : mine[0];
+    $('chips').innerHTML = ['全部'].concat(list).map(function(n){
+      return '<button class="chip" data-c="'+esc(n==='全部'?'':n)+'" onclick="setCoach(this.dataset.c)">'+esc(n)+'</button>';
+    }).join('');
+    renderList();
+  }, function(){ $('list').innerHTML = '<div class="empty">載入失敗，請重新整理</div>'; });
+}
+function setCoach(c){ coachFilter = c; renderList(); }
+function renderList(){
+  var q = $('q').value.trim().toLowerCase();
+  Array.prototype.forEach.call($('chips').children, function(b){ b.classList.toggle('on', b.dataset.c === coachFilter); });
+  var arr = students.filter(function(s){
+    return (!coachFilter || s.coach === coachFilter) && (!q || String(s.name||'').toLowerCase().indexOf(q) >= 0);
+  });
+  $('list').innerHTML = arr.length ? arr.map(function(s){
+    return '<div class="stu" onclick="openStu(\''+esc(skey(s))+'\')"><div><b>'+esc(s.name)+'</b><br><small>'+esc(s.coach||'')+'</small></div><span>›</span></div>';
+  }).join('') : '<div class="empty">沒有符合的學員</div>';
+}
+function goList(){ stopStream(); cur = null; $('v-stu').classList.add('hide'); $('v-list').classList.remove('hide'); $('back').classList.add('hide'); $('title').textContent='課堂錄音紀錄'; if (off) { off(); off = null; } }
+var off = null;
+function openStu(k){
+  cur = students.filter(function(s){ return skey(s) === k; })[0]; if (!cur) return;
+  $('v-list').classList.add('hide'); $('v-stu').classList.remove('hide'); $('back').classList.remove('hide');
+  $('title').textContent = cur.name + '・課堂紀錄';
+  cancelForm(); resetRec();
+  var ref = db.ref('data/classNotes/' + k);
+  var fn = ref.on('value', function(snap){ notes = snap.val() || {}; renderHistory(); });
+  off = function(){ ref.off('value', fn); };
+}
+
+// ── 歷史 ──
+function renderHistory(){
+  var ids = Object.keys(notes).sort(function(a,b){ return (notes[b].date||'').localeCompare(notes[a].date||'') || (notes[b].createdAt||0)-(notes[a].createdAt||0); });
+  $('history').innerHTML = ids.length ? ids.map(function(id){
+    var n = notes[id];
+    var body = FIELDS.filter(function(f){ return n[f[0]]; }).map(function(f){ return '<div class="f"><em>'+f[1]+'</em>'+esc(n[f[0]])+'</div>'; }).join('') || '<div class="f">（無內容）</div>';
+    return '<div class="card"><div class="note-h"><div>'+esc(n.date)+'<span class="tag">'+esc(n.coachName||'')+'</span></div><button style="border:0;background:none;color:var(--blue);font-size:14px" onclick="editNote(\''+id+'\')">編輯</button></div>'+body+'</div>';
+  }).join('') : '<div class="empty">還沒有紀錄</div>';
+}
+
+// ── 錄音 ──
+function pickMime(){
+  var c = ['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus'];
+  for (var i=0;i<c.length;i++) if (window.MediaRecorder && MediaRecorder.isTypeSupported(c[i])) return c[i];
+  return '';
+}
+function resetRec(){ stopStream(); lastBlob = null; secs = 0; $('timer').textContent='00:00'; $('recbtn').classList.remove('on'); $('retry').classList.add('hide'); $('recerr').innerHTML=''; $('rechint').textContent='點麥克風開始錄音，說完再點一次停止'; }
+function stopStream(){ clearInterval(tick); if (rec && rec.state !== 'inactive') { rec.onstop = null; try{rec.stop();}catch(e){} } rec = null; if (stream){ stream.getTracks().forEach(function(t){t.stop();}); stream = null; } if (wake){ try{wake.release();}catch(e){} wake = null; } }
+function toggleRec(){
+  if (rec && rec.state === 'recording') { rec.stop(); return; }
+  if (!navigator.mediaDevices || !window.MediaRecorder) { toast('這個瀏覽器不支援錄音，請改用 Safari 或 Chrome'); return; }
+  navigator.mediaDevices.getUserMedia({audio:true}).then(function(s){
+    stream = s; chunks = []; lastMime = pickMime();
+    rec = new MediaRecorder(s, lastMime ? {mimeType:lastMime, audioBitsPerSecond:32000} : {audioBitsPerSecond:32000});
+    rec.ondataavailable = function(e){ if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = function(){
+      var type = (rec && rec.mimeType) || lastMime || 'audio/webm';
+      lastBlob = new Blob(chunks, {type:type}); lastMime = type;
+      stopStream(); $('recbtn').classList.remove('on'); analyze();
+    };
+    rec.start(1000); secs = 0;
+    $('recbtn').classList.add('on'); $('rechint').textContent='錄音中…再點一次停止（最長 15 分鐘）'; $('recerr').innerHTML=''; $('retry').classList.add('hide');
+    tick = setInterval(function(){ secs++; $('timer').textContent = ('0'+Math.floor(secs/60)).slice(-2)+':'+('0'+secs%60).slice(-2); if (secs >= MAX_SEC && rec) rec.stop(); }, 1000);
+    if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function(w){ wake = w; }).catch(function(){});
+  }).catch(function(){ toast('無法使用麥克風，請在瀏覽器允許麥克風權限'); });
+}
+function toB64(blob){ return new Promise(function(res, rej){ var r = new FileReader(); r.onload = function(){ res(String(r.result).split(',')[1]); }; r.onerror = rej; r.readAsDataURL(blob); }); }
+function analyze(){
+  if (!lastBlob || !lastBlob.size) { toast('沒有錄到聲音'); return; }
+  $('retry').classList.add('hide'); $('recerr').innerHTML=''; $('rechint').textContent='Gemini 辨識整理中…請稍候';
+  $('recbtn').disabled = true;
+  Promise.all([toB64(lastBlob), auth.currentUser.getIdToken()]).then(function(r){
+    return fetch(WORKER_URL, { method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+r[1]},
+      body: JSON.stringify({ audio:r[0], mime:lastMime, studentName:cur.name }) });
+  }).then(function(res){ return res.json().then(function(j){ if (!res.ok) throw new Error(j.error || ('錯誤 '+res.status)); return j; }); })
+  .then(function(j){
+    $('recbtn').disabled = false; $('rechint').textContent='完成！確認內容後按儲存';
+    showForm(null, j.fields, '錄音辨識結果，可修改');
+  }).catch(function(e){
+    $('recbtn').disabled = false; $('rechint').textContent='';
+    $('recerr').innerHTML = '<div class="err">'+esc(e.message || '辨識失敗')+'<br>錄音還在，可按下方重新分析（離開此頁就會消失）</div>';
+    $('retry').classList.remove('hide');
+  });
+}
+
+// ── 表單 ──
+function showForm(id, d, mode){
+  editId = id; d = d || {};
+  $('f-date').value = d.date || today();
+  FIELDS.forEach(function(f){ $('f-'+f[0]).value = d[f[0]] || ''; });
+  $('f-transcript').value = d.transcript || ''; $('tr-wrap').classList.toggle('hide', !d.transcript);
+  $('form-mode').textContent = mode || ''; $('delbtn').classList.toggle('hide', !id);
+  $('form-card').classList.remove('hide'); $('rec-card').classList.add('hide');
+  window.scrollTo(0, 0);
+}
+function manualNew(){ showForm(null, {}, '手動新增'); }
+function editNote(id){ showForm(id, notes[id], '編輯紀錄'); }
+function cancelForm(){ $('form-card').classList.add('hide'); $('rec-card').classList.remove('hide'); editId = null; }
+function saveNote(){
+  var d = { date:$('f-date').value, transcript:$('f-transcript').value.trim() };
+  if (!d.date) { toast('請選日期'); return; }
+  FIELDS.forEach(function(f){ d[f[0]] = $('f-'+f[0]).value.trim(); });
+  if (!FIELDS.some(function(f){ return d[f[0]]; }) && !d.transcript) { toast('內容是空的'); return; }
+  var k = skey(cur), me = coachKey();
+  var btn = $('savebtn'); btn.disabled = true;
+  var done = function(err){
+    btn.disabled = false;
+    if (err) { toast('儲存失敗，請重試'); return; }
+    toast('已儲存到雲端'); cancelForm(); resetRec();
+  };
+  if (editId) {
+    var keep = notes[editId] || {};
+    d.coachName = keep.coachName || me; d.coachKey = keep.coachKey || me; d.createdAt = keep.createdAt || Date.now(); d.updatedAt = Date.now();
+    db.ref('data/classNotes/'+k+'/'+editId).set(d, done);
+  } else {
+    d.coachName = me; d.coachKey = me; d.studentName = cur.name; d.createdAt = Date.now();
+    db.ref('data/classNotes/'+k).push(d, done);
+  }
+}
+var delArm = false;
+function delNote(){
+  var b = $('delbtn');
+  if (!delArm) { delArm = true; b.textContent = '再按一次確認刪除'; setTimeout(function(){ delArm = false; b.textContent = '刪除這筆紀錄'; }, 3000); return; }
+  delArm = false; b.textContent = '刪除這筆紀錄';
+  db.ref('data/classNotes/'+skey(cur)+'/'+editId).remove(function(err){ if (err) toast('刪除失敗'); else { toast('已刪除'); cancelForm(); } });
+}
+window.addEventListener('beforeunload', stopStream);
+</script>
+<script src="fmc-auth.js"></script>
+</body>
+</html>

@@ -190,6 +190,7 @@ tr:hover td{background:var(--bg2)}
     <div class="nav-item" onclick="goPage('salary2',this)"><span class="ni-icon">💼</span> 二店薪資</div>
     <div class="nav-item" onclick="goPage('bookings',this)"><span class="ni-icon">📋</span> 預約管理</div>
     <div class="nav-item" onclick="goPage('meeting',this);loadMeetingFrame()"><span class="ni-icon">🗣️</span> 開會分享</div>
+    <div class="nav-item" onclick="goPage('classnotes',this);loadClassNotesFrame()"><span class="ni-icon">🎙</span> 課堂錄音</div>
     <div class="nav-item" id="training-nav" style="display:none" onclick="goPage('training',this)"><span class="ni-icon">🎓</span> 進修補助</div>
     <div class="sb-footer">
       <a class="client-link" href="index.html" target="_blank">→ 開啟簽到頁面</a>
@@ -1142,6 +1143,12 @@ tr:hover td{background:var(--bg2)}
       <iframe id="meeting-frame" title="開會分享" allow="fullscreen" style="display:block;width:100%;height:calc(100vh - 150px);min-height:480px;border:1px solid var(--border);border-radius:12px;background:var(--bg)"></iframe>
     </div>
 
+    <div id="page-classnotes" class="page">
+      <div class="pg-title">課堂錄音紀錄</div>
+      <div class="pg-sub">錄音自動整理成紀錄・<a href="class_notes.html" target="_blank" style="color:var(--blue)">另開視窗（手機請用這個網址）→</a></div>
+      <iframe id="classnotes-frame" title="課堂錄音" allow="microphone" style="display:block;width:100%;height:calc(100vh - 150px);min-height:480px;border:1px solid var(--border);border-radius:12px;background:var(--bg)"></iframe>
+    </div>
+
     <div id="page-training" class="page">
       <div class="pg-title">進修補助</div>
       <div class="pg-sub">員工年度進修補助申請・<a href="training_subsidy.html" target="_blank" style="color:var(--blue)">開啟申請表 →</a></div>
@@ -1585,6 +1592,10 @@ function closeMobileMenu(){
 }
 function jsq(s){ return "'" + String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'") + "'"; }
 // 第一次點開才載入開會分享頁
+function loadClassNotesFrame(){
+  var f=document.getElementById('classnotes-frame');
+  if(!f.getAttribute('src'))f.src='class_notes.html';
+}
 function loadMeetingFrame(){
   var f=document.getElementById('meeting-frame');
   if(!f.getAttribute('src'))f.src='fmc_meeting.html';
